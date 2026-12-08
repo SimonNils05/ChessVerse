@@ -1,0 +1,23 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/chessverse}
+    username: ${SPRING_DATASOURCE_USERNAME:chessverse}
+    password: ${SPRING_DATASOURCE_PASSWORD:chessverse}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-change-this-jwt-secret-before-deploying-2026}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+stockfish:
+  executable: ${STOCKFISH_EXECUTABLE:stockfish}

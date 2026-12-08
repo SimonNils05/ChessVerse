@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { background: #faf9f6; }
+body { margin: 0; color: #24231f; background: #faf9f6; font-family: Arial, Helvetica, sans-serif; }
+button, textarea, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+::selection { color: #7b3518; background: #ffe4cc; }
+.board-square { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; }
+.board-square.light { background: #f3eee5; }
+.board-square.dark { background: #d3b99f; }
+.board-square.selected { background: #eda46e; }
+.board-square.last-light { background: #f4d6b8; }
+.board-square.last-dark { background: #d9a574; }
+.board-square.checked { background: #e7a19a; }
+.board-piece { z-index: 1; font-family: "DejaVu Sans", "Segoe UI Symbol", serif; font-size: clamp(24px, 4vw, 42px); line-height: 1; user-select: none; }
+.board-piece.white { color: #fffdfa; text-shadow: 0 1px 2px #584737, 0 2px 3px #8e765d; }
+.board-piece.black { color: #393834; text-shadow: 0 1px 1px #fff8; }
+.board-coord { position: absolute; z-index: 2; font-size: 9px; font-weight: 700; line-height: 1; pointer-events: none; }
+.board-coord.rank { top: 4px; left: 4px; }
+.board-coord.file { right: 4px; bottom: 4px; }
+.board-square.light .board-coord { color: #777064; }
+.board-square.dark .board-coord { color: #fffaf0; }
+.legal-dot { position: absolute; width: 25%; aspect-ratio: 1; border-radius: 9999px; background: #50453840; }
+.legal-dot.capture { width: 90%; border: 4px solid #50453840; background: transparent; }
+@media (max-width: 640px) {
+  .board-piece { font-size: clamp(25px, 10vw, 38px); }
+}
