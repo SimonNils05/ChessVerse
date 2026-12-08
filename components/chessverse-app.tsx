@@ -85,7 +85,8 @@ export default function ChessVerseApp() {
       .then(async (response) => {
         if (!response.ok) return;
         const data = await response.json();
-        if (active) setUsername(data.displayName || data.username);
+        const userLabel = data.displayName || data.username;
+        if (active && typeof userLabel === "string") setUsername(userLabel);
       })
       .catch(() => {
         if (active) setFeedNotice("Die Verbindung zum ChessVerse-Server ist gerade nicht verfügbar.");
