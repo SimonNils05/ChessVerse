@@ -1,45 +1,41 @@
 # ChessVerse
 
-ChessVerse ist ein Community-orientiertes Schach-Webprojekt mit orange-weißem Next.js-Frontend, Spring-Boot-API, PostgreSQL und Stockfish.
+Eine Community-orientierte Schach-Webanwendung mit Next.js, TypeScript, Tailwind CSS, shadcn/ui-Komponenten, Spring Boot, PostgreSQL und Stockfish.
 
-## MVP-Funktionen
+## GitHub Pages
 
-- Responsiver Community-Feed mit Beiträgen und Likes
-- Konto erstellen und anmelden; JWT wird als HttpOnly-Cookie über den Next.js-Proxy verwaltet
-- Lokales Schachbrett mit legalen Zügen, Zugverlauf und Zurücksetzen
-- Stockfish-Zugvorschlag über die geschützte API
-- PostgreSQL-Persistenz für Nutzer, Beiträge und Likes
+Der Push auf `main` baut die Website als statische Next.js-Seite und veröffentlicht den Inhalt von `out/` automatisch über GitHub Actions. Next.js erzeugt dabei `out/index.html`; eine manuell gepflegte `index.html` ist nicht nötig.
 
-Online-Matchmaking, persistente Spielstände, Kommentare, Chat, Clubs und Follower-Synchronisierung sind noch nicht implementiert.
-Die Startseite enthält außerdem illustrative Demo-Beiträge und Beispielprofile; echte Community-Beiträge werden über das Backend geladen und gespeichert.
+Aktiviere einmalig unter **Repository Settings → Pages** die Veröffentlichung über **GitHub Actions**. Nach dem nächsten Push ist die Seite über die GitHub-Pages-URL des Repositories erreichbar.
 
-## Mit Docker starten
+Ohne Backend-Konfiguration funktionieren das lokale Schachbrett, die Demo-Beiträge, lokale Likes und das Erstellen lokaler Demo-Beiträge. Anmeldung, persistente Community-Beiträge/-Likes und Stockfish benötigen ein separat erreichbares Backend.
 
-Voraussetzung: Docker mit Compose.
+Um das Backend mit der statischen Seite zu verbinden:
 
-```bash
-docker compose up --build
-```
+1. Stelle Spring Boot, PostgreSQL und Stockfish separat bereit.
+2. Setze im GitHub-Repository die Actions-Variable `API_BASE_URL` auf die öffentliche Basis-URL des Backends (ohne `/api`).
+3. Setze im Backend `CORS_ALLOWED_ORIGINS` auf die GitHub-Pages-Origin, zum Beispiel `https://simonnils05.github.io`.
+4. Erlaube im Backend HTTPS und setze für Produktion einen eigenen `JWT_SECRET`.
 
-Danach ist die Website unter <http://localhost:3000> erreichbar. Die Datenbank läuft intern im Compose-Netzwerk.
+Die Anmeldung verwendet für die statische Bereitstellung ein kurzlebiges JWT im `sessionStorage`. Verwende ausschließlich HTTPS und eine vertrauenswürdige Backend-Origin.
 
-Für einen Einsatz außerhalb der lokalen Entwicklung `JWT_SECRET` und `POSTGRES_PASSWORD` als Umgebungsvariablen setzen, starke eigene Werte verwenden und die Beispielwerte nicht produktiv nutzen. Bei HTTPS zusätzlich `COOKIE_SECURE=true` setzen.
+## Lokal starten
 
-## Ohne Docker
-
-Benötigt werden Node.js 22, Java 21, Maven, PostgreSQL und Stockfish.
-
-Frontend:
+Nur das Frontend:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Backend, aus `backend/`:
+Kompletter Stack mit PostgreSQL, Spring Boot und Stockfish:
 
 ```bash
-mvn spring-boot:run
+docker compose up --build
 ```
 
-Die Standardkonfiguration erwartet PostgreSQL unter `localhost:5432` mit Datenbank, Nutzer und Passwort `chessverse`. Werte und JWT-Schlüssel können über die Umgebungsvariablen in `backend/src/main/resources/application.yml` überschrieben werden.
+Die Website läuft dann auf <http://localhost:3000>, die API auf <http://localhost:8080>. Für produktive Deployments `JWT_SECRET` und `POSTGRES_PASSWORD` mit eigenen sicheren Werten überschreiben.
+
+## Noch nicht enthalten
+
+Online-Matchmaking, persistente Spielstände, Kommentare, Chat, Clubs und serverseitig gespeicherte Follower-Beziehungen sind noch nicht implementiert.

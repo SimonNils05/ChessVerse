@@ -28,6 +28,18 @@ type FeedPost = {
   persisted?: boolean;
 };
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+function apiFetch(path: string, init: RequestInit = {}) {
+  if (!API_BASE_URL) throw new Error("Für Community-Funktionen ist kein Backend konfiguriert.");
+  const headers = new Headers(init.headers);
+  if (typeof window !== "undefined") {
+    const token = window.sessionStorage.getItem("chessverse-token");
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+  return fetch(`${API_BASE_URL}/api${path}`, { ...init, headers });
+}
+
 const initialPosts: FeedPost[] = [
   {
     id: 1, name: "Mara König", handle: "marakoenig", rating: "1842", time: "vor 12 Min.",
@@ -80,8 +92,9 @@ export default function ChessVerseApp() {
   const [following, setFollowing] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!API_BASE_URL) return;
     let active = true;
-    fetch("/api/backend/auth/me", { cache: "no-store" })
+    apiFetch("/auth/me", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return;
         const data = await response.json();
@@ -92,7 +105,7 @@ export default function ChessVerseApp() {
         if (active) setFeedNotice("Die Verbindung zum ChessVerse-Server ist gerade nicht verfügbar.");
       });
 
-    fetch("/api/backend/posts", { cache: "no-store" })
+    apiFetch("/posts", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Feed konnte nicht geladen werden.");
         const data: Array<{
@@ -168,7 +181,7 @@ export default function ChessVerseApp() {
 
   async function toggleLike(id: number) {
     const targetPost = posts.find((post) => post.id === id);
-    if (targetPost && !targetPost.persisted) {
+    if (!API_BASE_URL || (targetPost && !targetPost.persisted)) {
       setPosts((current) => current.map((post) => post.id === id
         ? { ...post, liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) }
         : post));
@@ -181,7 +194,7 @@ export default function ChessVerseApp() {
       return;
     }
     try {
-      const response = await fetch(`/api/backend/posts/${id}/like`, { method: "POST" });
+      const response = await apiFetch(`/posts/${id}/like`, { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Like konnte nicht gespeichert werden.");
       setPosts((current) => current.map((post) => post.id === id
@@ -195,6 +208,15 @@ export default function ChessVerseApp() {
   async function publishPost() {
     const text = draft.trim();
     if (!text) return;
+    if (!API_BASE_URL) {
+      setPosts((current) => [{
+        id: Date.now(), name: username || "Du", handle: username || "du", rating: "1200",
+        time: "gerade eben", avatar: username.slice(0, 2).toUpperCase() || "DU", color: "bg-orange-100",
+        text, likes: 0, comments: 0,
+      }, ...current]);
+      setDraft("");
+      return;
+    }
     if (!username) {
       setAuthMode("login");
       setAuthOpen(true);
@@ -202,7 +224,7 @@ export default function ChessVerseApp() {
       return;
     }
     try {
-      const response = await fetch("/api/backend/posts", {
+      const response = await apiFetch("/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: text }),
@@ -223,6 +245,10 @@ export default function ChessVerseApp() {
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!API_BASE_URL) {
+      setNotice("Anmeldung benötigt ein konfiguriertes Backend. Die Demo bleibt ohne Konto spielbar.");
+      return;
+    }
     setBusy(true);
     setNotice("");
     const formData = new FormData(event.currentTarget);
@@ -233,13 +259,15 @@ export default function ChessVerseApp() {
       displayName: String(formData.get("displayName") ?? ""),
     };
     try {
-      const response = await fetch(`/api/backend/auth/${authMode}`, {
+      const response = await apiFetch(`/auth/${authMode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || "Anmeldung nicht möglich.");
+      if (typeof data.token !== "string") throw new Error("Der Server hat kein Sitzungstoken zurückgegeben.");
+      window.sessionStorage.setItem("chessverse-token", data.token);
       setUsername(data.displayName || data.username);
       setAuthOpen(false);
     } catch (error) {
@@ -250,10 +278,14 @@ export default function ChessVerseApp() {
   }
 
   async function askEngine() {
+    if (!API_BASE_URL) {
+      setNotice("Stockfish benötigt ein verbundenes Backend. Das lokale Schachbrett funktioniert weiterhin.");
+      return;
+    }
     setEngineThinking(true);
     setNotice("");
     try {
-      const response = await fetch("/api/backend/games/analyze", {
+      const response = await apiFetch("/games/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fen: game.fen() }),
@@ -273,13 +305,8 @@ export default function ChessVerseApp() {
   }
 
   async function logout() {
-    try {
-      const response = await fetch("/api/backend/auth/logout", { method: "POST" });
-      if (!response.ok) throw new Error("Abmelden ist gerade nicht möglich.");
-      setUsername("");
-    } catch (error) {
-      setFeedNotice(error instanceof Error ? error.message : "Abmelden fehlgeschlagen.");
-    }
+    window.sessionStorage.removeItem("chessverse-token");
+    setUsername("");
   }
 
   function toggleFollow(name: string) {
