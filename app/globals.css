@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
 
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
@@ -26,6 +26,35 @@ button { -webkit-tap-highlight-color: transparent; }
 .board-square.dark .board-coord { color: #fffaf0; }
 .legal-dot { position: absolute; width: 25%; aspect-ratio: 1; border-radius: 9999px; background: #50453840; }
 .legal-dot.capture { width: 90%; border: 4px solid #50453840; background: transparent; }
+html[data-theme="dark"] { color-scheme: dark; background: #1b1916; }
+html[data-theme="dark"] body { color: #eeeae2; background: #1b1916; }
+html[data-theme="dark"] .bg-paper { background-color: #1b1916; }
+html[data-theme="dark"] .bg-white { background-color: #24211d; }
+html[data-theme="dark"] .bg-stone-50 { background-color: #2b2823; }
+html[data-theme="dark"] .bg-stone-100 { background-color: #34302a; }
+html[data-theme="dark"] .bg-orange-50 { background-color: #39291f; }
+html[data-theme="dark"] .bg-orange-100 { background-color: #493121; }
+html[data-theme="dark"] .bg-green-50 { background-color: #26352a; }
+html[data-theme="dark"] .bg-rose-100 { background-color: #482b2c; }
+html[data-theme="dark"] .bg-sky-100 { background-color: #263744; }
+html[data-theme="dark"] .bg-amber-100 { background-color: #443722; }
+html[data-theme="dark"] .text-ink { color: #eeeae2; }
+html[data-theme="dark"] .text-stone-800 { color: #f0ece4; }
+html[data-theme="dark"] .text-stone-700 { color: #e1dbd1; }
+html[data-theme="dark"] .text-stone-600 { color: #cbc4b9; }
+html[data-theme="dark"] .text-stone-500 { color: #aaa297; }
+html[data-theme="dark"] .text-stone-400 { color: #90877a; }
+html[data-theme="dark"] .text-stone-300 { color: #c1b9ad; }
+html[data-theme="dark"] .text-orange-700 { color: #f3a574; }
+html[data-theme="dark"] .text-orange-600 { color: #f3a574; }
+html[data-theme="dark"] .text-orange-900 { color: #f4c39f; }
+html[data-theme="dark"] .border-stone-100 { border-color: #3a352e; }
+html[data-theme="dark"] .border-stone-200 { border-color: #423c34; }
+html[data-theme="dark"] .border-orange-100 { border-color: #493121; }
+html[data-theme="dark"] .hover\:bg-stone-50:hover { background-color: #34302a; }
+html[data-theme="dark"] .hover\:bg-stone-100:hover { background-color: #3b362f; }
+html[data-theme="dark"] .hover\:text-stone-700:hover { color: #e1dbd1; }
+html[data-theme="dark"] .hover\:text-stone-600:hover { color: #cbc4b9; }
 @media (max-width: 640px) {
   .chess-piece { width: 80%; height: 80%; }
 }

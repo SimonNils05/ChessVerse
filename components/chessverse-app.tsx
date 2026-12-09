@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import {
-  Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, ChevronDown, ChevronRight,
+  Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, Bug, ChevronDown, ChevronRight,
   CircleHelp, Compass, Crown, Flame, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
-  Plus, Search, Send, Share2, ShieldCheck, Sparkles, Swords, Trophy, Users,
+  Moon, Plus, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords, Trophy,
+  Users, Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import packageJson from "../package.json";
 
 type AuthMode = "login" | "register";
 type FeedPost = {
@@ -117,9 +119,9 @@ function Avatar({ initials, className = "" }: { initials: string; className?: st
   return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold text-stone-700 ${className}`}>{initials}</span>;
 }
 
-function SidebarLink({ icon: Icon, label, active = false, badge }: { icon: typeof Home; label: string; active?: boolean; badge?: string }) {
+function SidebarLink({ icon: Icon, label, active = false, badge, onClick }: { icon: typeof Home; label: string; active?: boolean; badge?: string; onClick?: () => void }) {
   return (
-    <button className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition ${active ? "bg-orange-50 font-semibold text-orange-700" : "text-stone-600 hover:bg-stone-100"}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition ${active ? "bg-orange-50 font-semibold text-orange-700" : "text-stone-600 hover:bg-stone-100"}`}>
       <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
       <span className="flex-1">{label}</span>
       {badge && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700">{badge}</span>}
@@ -140,6 +142,29 @@ export default function ChessVerseApp() {
   const [engineThinking, setEngineThinking] = useState(false);
   const [feedNotice, setFeedNotice] = useState("");
   const [following, setFollowing] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [volume, setVolume] = useState(35);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const audioContext = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("chessverse-theme");
+    const savedVolume = window.localStorage.getItem("chessverse-volume");
+    setDarkMode(savedTheme === "dark");
+    if (savedVolume !== null) {
+      const parsedVolume = Number(savedVolume);
+      if (Number.isFinite(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 100) setVolume(parsedVolume);
+    }
+    setPreferencesLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    window.localStorage.setItem("chessverse-theme", darkMode ? "dark" : "light");
+    window.localStorage.setItem("chessverse-volume", String(volume));
+  }, [darkMode, preferencesLoaded, volume]);
 
   useEffect(() => {
     if (!API_BASE_URL) return;
@@ -215,10 +240,28 @@ export default function ChessVerseApp() {
       next.move({ from: selected, to: square, promotion: "q" });
       setGame(next);
       setSelected(null);
+      playMoveSound();
       return;
     }
     if (game.get(square)?.color === game.turn()) setSelected(square);
     else setSelected(null);
+  }
+
+  function playMoveSound() {
+    if (volume === 0) return;
+    const context = audioContext.current ?? new window.AudioContext();
+    audioContext.current = context;
+    if (context.state === "suspended") void context.resume();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = 520;
+    gain.gain.setValueAtTime((volume / 100) * 0.12, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.09);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.09);
   }
 
   function resetGame() {
@@ -391,6 +434,7 @@ export default function ChessVerseApp() {
           </div>
           <div className="flex items-center gap-2.5">
             <Button variant="ghost" size="icon" className="relative hidden sm:inline-flex" aria-label="Benachrichtigungen"><Bell size={18} /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-orange-500 ring-2 ring-white" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen"><Settings size={18} /></Button>
             {username ? (
               <button onClick={logout} className="flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1 pr-3 text-xs font-semibold hover:bg-stone-50">
                 <Avatar initials={username.slice(0, 2).toUpperCase()} className="h-7 w-7 bg-orange-100" /><span className="hidden sm:inline">{username}</span><ChevronDown size={14} />
@@ -422,6 +466,7 @@ export default function ChessVerseApp() {
               <button className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-stone-600 hover:bg-stone-100"><span className="grid h-7 w-7 place-items-center rounded-lg bg-orange-100 text-orange-700"><Crown size={14} /></span>Die ruhigen Denker</button>
               <button className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-stone-600 hover:bg-stone-100"><span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-100 text-sky-700"><Flame size={14} /></span>Blitz &amp; Kaffee</button>
             </div>
+            <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">
               <div className="flex gap-3 px-3 text-[11px] leading-5 text-stone-400">
                 <button className="hover:text-stone-600">Über uns</button><button className="hover:text-stone-600">Regeln</button><button className="hover:text-stone-600">Datenschutz</button>
@@ -590,7 +635,65 @@ export default function ChessVerseApp() {
           <p className="mt-4 flex items-center justify-center gap-1 text-[10px] text-stone-400"><ShieldCheck size={12} /> Deine Daten bleiben geschützt.</p>
         </DialogContent>
       </Dialog>
-      <footer className="mx-auto flex max-w-[1440px] items-center justify-between px-7 pb-6 text-[10px] text-stone-400"><span>Gemacht für ruhige Gedanken.</span><span>ChessVerse · Zug für Zug, zusammen.</span></footer>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent>
+          <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Settings size={21} /></div>
+          <DialogTitle className="text-xl font-bold tracking-tight">Einstellungen</DialogTitle>
+          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">Passe ChessVerse an dich an.</DialogDescription>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold">Darstellung</p>
+                <p className="mt-0.5 text-xs text-stone-500">{darkMode ? "Dunkelmodus" : "Hellmodus"}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={darkMode}
+                aria-label="Dunkelmodus aktivieren"
+                onClick={() => setDarkMode((current) => !current)}
+                className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${darkMode ? "border-stone-600 bg-stone-800 text-stone-100" : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"}`}
+              >
+                {darkMode ? <Moon size={15} /> : <Sun size={15} />}
+                {darkMode ? "Dark" : "Hell"}
+              </button>
+            </div>
+            <label className="block">
+              <span className="flex items-center justify-between text-sm font-semibold">
+                <span className="flex items-center gap-2"><Volume2 size={16} /> Zuglautstärke</span>
+                <span className="text-xs font-normal text-stone-500">{volume}%</span>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={volume}
+                onChange={(event) => setVolume(Number(event.target.value))}
+                aria-label="Lautstärke der Schachzüge"
+                className="mt-3 w-full accent-orange-600"
+              />
+              <span className="mt-1 block text-xs text-stone-500">Ton bei einem Schachzug · 0% schaltet ihn stumm</span>
+            </label>
+            <div className="border-t border-stone-100 pt-4">
+              <p className="text-sm font-semibold">Einen Fehler gefunden?</p>
+              <p className="mb-3 mt-1 text-xs leading-5 text-stone-500">Melde Bugs direkt im Projekt-Issue-Tracker, damit wir sie beheben können.</p>
+              <a
+                href="https://github.com/SimonNils05/ChessVerse/issues/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-orange-600 px-3 text-xs font-semibold text-white transition hover:bg-orange-700"
+              >
+                <Bug size={15} /> Bug melden
+              </a>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-7 pb-6 text-[10px] text-stone-400">
+        <span>Gemacht für ruhige Gedanken.</span>
+        <span className="text-stone-400">Version {packageJson.version}</span>
+        <span>ChessVerse · Zug für Zug, zusammen.</span>
+      </footer>
     </div>
   );
 }
