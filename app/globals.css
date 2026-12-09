@@ -50,6 +50,7 @@ html[data-theme="dark"] .text-stone-300 { color: #c1b9ad; }
 html[data-theme="dark"] .text-orange-700 { color: #f3a574; }
 html[data-theme="dark"] .text-orange-600 { color: #f3a574; }
 html[data-theme="dark"] .text-orange-900 { color: #f4c39f; }
+html[data-theme="dark"] .text-orange-900\/70 { color: #e7b891; }
 html[data-theme="dark"] .border-stone-100 { border-color: #3a352e; }
 html[data-theme="dark"] .border-stone-200 { border-color: #423c34; }
 html[data-theme="dark"] .border-orange-100 { border-color: #493121; }

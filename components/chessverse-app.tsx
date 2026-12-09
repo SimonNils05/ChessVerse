@@ -6,8 +6,8 @@ import Link from "next/link";
 import {
   Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, Bug, ChevronDown, ChevronRight,
   CircleHelp, Compass, Crown, Flame, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
-  Moon, Plus, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords, Trophy,
-  UserRound, Users, Volume2,
+  Moon, Plus, RotateCw, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords,
+  Trophy, UserRound, Users, Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +36,14 @@ type PlayedGame = {
   pgn: string;
   playedAt: string;
 };
+
+const germanPieceLetters: Record<string, string> = { K: "K", Q: "D", R: "T", B: "L", N: "S" };
+
+function toGermanNotation(san: string) {
+  return san
+    .replace(/^([KQRBN])/, (_match, piece: string) => germanPieceLetters[piece])
+    .replace(/=([QRBN])/g, (_match, piece: string) => `=${germanPieceLetters[piece]}`);
+}
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
 
@@ -153,6 +161,11 @@ export default function ChessVerseApp() {
   const [following, setFollowing] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisGame, setAnalysisGame] = useState(() => new Chess());
+  const [analysisSelected, setAnalysisSelected] = useState<Square | null>(null);
+  const [analysisFlipped, setAnalysisFlipped] = useState(false);
+  const [analysisBoardSize, setAnalysisBoardSize] = useState(460);
   const [playedGames, setPlayedGames] = useState<PlayedGame[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
@@ -280,6 +293,31 @@ export default function ChessVerseApp() {
   );
   const isFinished = game.isGameOver();
   const currentPlayer = game.turn() === "w" ? "Weiß" : "Schwarz";
+  const analysisBoard = analysisGame.board();
+  const analysisHistory = analysisGame.history({ verbose: true });
+  const analysisLastMove = analysisHistory[analysisHistory.length - 1];
+  const analysisLegalTargets = useMemo(
+    () => analysisSelected ? analysisGame.moves({ square: analysisSelected, verbose: true }).map((move) => move.to) : [],
+    [analysisGame, analysisSelected],
+  );
+  const analysisMovePairs = Array.from({ length: Math.ceil(analysisHistory.length / 2) }, (_, index) => ({
+    number: index + 1,
+    white: toGermanNotation(analysisHistory[index * 2].san),
+    black: analysisHistory[index * 2 + 1] ? toGermanNotation(analysisHistory[index * 2 + 1].san) : "",
+  }));
+
+  function chooseAnalysisSquare(square: Square) {
+    if (analysisGame.isGameOver()) return;
+    if (analysisSelected && analysisLegalTargets.includes(square)) {
+      const next = new Chess(analysisGame.fen());
+      next.move({ from: analysisSelected, to: square, promotion: "q" });
+      setAnalysisGame(next);
+      setAnalysisSelected(null);
+      return;
+    }
+    if (analysisGame.get(square)?.color === analysisGame.turn()) setAnalysisSelected(square);
+    else setAnalysisSelected(null);
+  }
 
   function chooseSquare(square: Square) {
     if (isFinished || engineThinking) return;
@@ -543,7 +581,7 @@ export default function ChessVerseApp() {
               <div className="space-y-1">
                 <SidebarLink icon={Swords} label="Partien" />
                 <SidebarLink icon={Sparkles} label="Taktiktraining" />
-                <SidebarLink icon={Activity} label="Analysen" />
+                <SidebarLink icon={Activity} label="Analysen" onClick={() => setAnalysisOpen(true)} />
               </div>
             </div>
             <div>
@@ -554,7 +592,7 @@ export default function ChessVerseApp() {
             <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">
               <div className="flex gap-3 px-3 text-[11px] leading-5 text-stone-400">
-                <button className="hover:text-stone-600">Über uns</button>
+                <Link href="/ueber-uns" className="hover:text-stone-600">Über uns</Link>
                 <Link href="/regeln" className="hover:text-stone-600">Regeln</Link>
                 <Link href="/datenschutz" className="hover:text-stone-600">Datenschutz</Link>
               </div>
@@ -677,7 +715,7 @@ export default function ChessVerseApp() {
           <Card className="p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-[13px] font-bold">Spieler entdecken</h2><button className="text-[10px] font-semibold text-orange-600">Alle</button></div>
             <div className="space-y-3">
-              {[["AS", "Amir Shah", "1984", "bg-sky-100"], ["EV", "Eva Vogel", "1762", "bg-rose-100"], ["TL", "Theo Lang", "2240", "bg-amber-100"]].map(([initials, name, rating, color]) => (
+              {[["SN", "SimonNils05", "1984", "bg-sky-100"], ["NJ", "Nicklas_jung", "1762", "bg-rose-100"], ["CL", "chessplayerlool12", "2240", "bg-amber-100"]].map(([initials, name, rating, color]) => (
                 <div key={name} className="flex items-center gap-2.5">
                   <Avatar initials={initials} className={`h-9 w-9 ${color}`} />
                   <div className="min-w-0 flex-1"><strong className="block truncate text-[11px] font-semibold">{name}</strong><span className="text-[10px] text-stone-400">ELO {rating}</span></div>
@@ -690,16 +728,127 @@ export default function ChessVerseApp() {
           <Card className="p-4">
             <div className="mb-3 flex items-center gap-2"><Trophy size={15} className="text-orange-500" /><h2 className="text-[13px] font-bold">Heute in ChessVerse</h2></div>
             <div className="space-y-3">
-              <div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-50 text-orange-600"><Users size={15} /></span><span><strong className="block text-[11px]">Spieler online</strong><small className="text-[10px] text-stone-400">in der Community</small></span></div><strong className="text-xs">1.284</strong></div>
-              <div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-green-50 text-green-600"><Swords size={15} /></span><span><strong className="block text-[11px]">Partien heute</strong><small className="text-[10px] text-stone-400">und es werden mehr</small></span></div><strong className="text-xs">3.692</strong></div>
+              <div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-50 text-orange-600"><Users size={15} /></span><span><strong className="block text-[11px]">Spieler online</strong><small className="text-[10px] text-stone-400">in der Community</small></span></div><strong className="text-xs">1</strong></div>
+              <div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-green-50 text-green-600"><Swords size={15} /></span><span><strong className="block text-[11px]">Partien heute</strong><small className="text-[10px] text-stone-400">und es werden mehr</small></span></div><strong className="text-xs">0</strong></div>
             </div>
           </Card>
 
-          <div className="flex gap-2 rounded-xl border border-orange-100 bg-orange-50/70 p-3.5">
+          <div className="flex gap-2 rounded-xl border border-orange-100 bg-orange-50 p-3.5">
             <CircleHelp size={17} className="mt-0.5 shrink-0 text-orange-600" /><p className="text-[10px] leading-4 text-orange-900/70"><strong className="text-orange-900">Ein guter Ort für alle.</strong><br />Spiele fair, bleib freundlich und hilf anderen beim Lernen.</p>
           </div>
         </aside>
       </div>
+
+      <Dialog open={analysisOpen} onOpenChange={setAnalysisOpen}>
+        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto p-5 sm:p-7">
+          <div className="mb-5">
+            <DialogTitle className="text-xl font-bold tracking-tight">Partieanalyse</DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-stone-500">Spiele Züge nach und verfolge die Partie in deutscher Schachnotation.</DialogDescription>
+          </div>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setAnalysisFlipped((current) => !current)}>
+              <RotateCw size={15} /> Brett drehen
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const previous = new Chess(analysisGame.fen());
+                previous.undo();
+                setAnalysisGame(previous);
+                setAnalysisSelected(null);
+              }}
+              disabled={!analysisHistory.length}
+            >
+              <ArrowLeftRight size={15} /> Zug zurück
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => {
+                setAnalysisGame(new Chess());
+                setAnalysisSelected(null);
+              }}
+            >
+              <ArrowDown size={15} className="rotate-180" /> Neu starten
+            </Button>
+            <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-3 text-xs text-stone-500 sm:max-w-[260px]">
+              <span className="shrink-0">Brettgröße</span>
+              <input
+                type="range"
+                min="360"
+                max="560"
+                step="20"
+                value={analysisBoardSize}
+                onChange={(event) => setAnalysisBoardSize(Number(event.target.value))}
+                aria-label="Brettgröße"
+                className="min-w-0 flex-1 accent-orange-600"
+              />
+              <span className="w-10 text-right">{analysisBoardSize}px</span>
+            </label>
+          </div>
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.8fr)]">
+            <div className="min-w-0">
+              <div
+                className="mx-auto overflow-hidden rounded-md border border-stone-200"
+                style={{ width: `${analysisBoardSize}px`, maxWidth: "100%" }}
+              >
+                <div className="chess-board-grid">
+                  {Array.from({ length: 64 }, (_, index) => {
+                    const displayRow = Math.floor(index / 8);
+                    const displayColumn = index % 8;
+                    const rowIndex = analysisFlipped ? 7 - displayRow : displayRow;
+                    const columnIndex = analysisFlipped ? 7 - displayColumn : displayColumn;
+                    const square = `${"abcdefgh"[columnIndex]}${8 - rowIndex}` as Square;
+                    const piece = analysisBoard[rowIndex][columnIndex];
+                    const isLight = (rowIndex + columnIndex) % 2 === 0;
+                    const isSelected = analysisSelected === square;
+                    const isLast = analysisLastMove?.from === square || analysisLastMove?.to === square;
+                    const isLegal = analysisLegalTargets.includes(square);
+                    return (
+                      <button
+                        key={square}
+                        onClick={() => chooseAnalysisSquare(square)}
+                        aria-label={square}
+                        className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${analysisGame.isCheck() && piece?.type === "k" && piece.color === analysisGame.turn() ? " checked" : ""}`}
+                      >
+                        {displayColumn === 0 && <span className="board-coord rank">{8 - rowIndex}</span>}
+                        {displayRow === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
+                        {piece && <ChessPiece type={piece.type} color={piece.color} />}
+                        {isLegal && <span className={`legal-dot${piece ? " capture" : ""}`} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="mt-2 text-center text-xs text-stone-500">
+                {analysisGame.isGameOver()
+                  ? analysisGame.isCheckmate() ? "Schachmatt" : "Remis"
+                  : analysisGame.turn() === "w" ? "Weiß am Zug" : "Schwarz am Zug"}
+              </p>
+            </div>
+            <section className="min-w-0">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">Deutsche Zugnotation</h2>
+                <span className="text-[10px] text-stone-400">K · D · T · L · S</span>
+              </div>
+              <div className="max-h-[520px] min-h-24 overflow-y-auto rounded-lg border border-stone-100 bg-stone-50 p-2">
+                {analysisMovePairs.length ? (
+                  <div className="space-y-1">
+                    {analysisMovePairs.map((pair) => (
+                      <div key={pair.number} className="grid grid-cols-[34px_1fr_1fr] rounded px-2 py-1.5 text-sm text-stone-700">
+                        <span className="text-xs text-stone-400">{pair.number}.</span>
+                        <span>{pair.white}</span>
+                        <span>{pair.black}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="p-2 text-xs text-stone-400">Die Züge erscheinen hier.</p>}
+              </div>
+            </section>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
@@ -825,10 +974,6 @@ export default function ChessVerseApp() {
         </DialogContent>
       </Dialog>
       <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-7 pb-6 text-[10px] text-stone-400">
-        <span className="flex gap-3">
-          <Link href="/regeln" className="hover:text-stone-600">Regeln</Link>
-          <Link href="/datenschutz" className="hover:text-stone-600">Datenschutz</Link>
-        </span>
         <span className="text-stone-400">Version {packageJson.version}</span>
       </footer>
     </div>
