@@ -38,6 +38,15 @@ docker compose up --build
 
 Die Website läuft dann auf <http://localhost:3000>, die API auf <http://localhost:8080>. Für produktive Deployments `JWT_SECRET` und `POSTGRES_PASSWORD` mit eigenen sicheren Werten überschreiben.
 
+Für ein lokales Testkonto `admin` kann vor dem Start des Stacks `LOCAL_TEST_USER_PASSWORD` in PowerShell oder in einer lokalen, ignorierten `.env`-Datei gesetzt werden. Das Konto wird angelegt, sofern noch kein Benutzer `admin` existiert. Das Passwort wird nur als Umgebungsvariable übergeben und mit BCrypt gespeichert; der lokale API-Port ist an `127.0.0.1` gebunden:
+
+```powershell
+$env:LOCAL_TEST_USER_PASSWORD = "DEIN_LOKALES_TESTPASSWORT"
+docker compose up --build
+```
+
+Ohne `LOCAL_TEST_USER_PASSWORD` wird das Testkonto nicht angelegt.
+
 ## Noch nicht enthalten
 
 Online-Matchmaking, persistente Spielstände, Kommentare, Chat, Clubs und serverseitig gespeicherte Follower-Beziehungen sind noch nicht implementiert.

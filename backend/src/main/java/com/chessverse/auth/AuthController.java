@@ -15,11 +15,6 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping("/register")
-    public AuthResponse register(@Valid @RequestBody AuthRequest request) {
-        return authService.register(request);
-    }
-
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody AuthRequest request) {
         return authService.login(request);

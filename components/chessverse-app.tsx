@@ -16,7 +16,6 @@ import { API_BASE_URL, apiFetch } from "@/components/api";
 import ChessPiece from "@/components/chess-piece";
 import packageJson from "../package.json";
 
-type AuthMode = "login" | "register";
 type FeedPost = {
   id: number;
   name: string;
@@ -79,7 +78,6 @@ export default function ChessVerseApp() {
   const [posts, setPosts] = useState(initialPosts);
   const [draft, setDraft] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("register");
   const [notice, setNotice] = useState("");
   const [username, setUsername] = useState("");
   const [accountUsername, setAccountUsername] = useState("");
@@ -322,7 +320,6 @@ export default function ChessVerseApp() {
       return;
     }
     if (!username) {
-      setAuthMode("login");
       setAuthOpen(true);
       setNotice("Melde dich an, um Beiträge zu liken.");
       return;
@@ -352,7 +349,6 @@ export default function ChessVerseApp() {
       return;
     }
     if (!username) {
-      setAuthMode("login");
       setAuthOpen(true);
       setNotice("Melde dich an, um einen Beitrag zu veröffentlichen.");
       return;
@@ -388,12 +384,10 @@ export default function ChessVerseApp() {
     const formData = new FormData(event.currentTarget);
     const payload = {
       username: String(formData.get("username") ?? "").trim(),
-      email: String(formData.get("email") ?? "").trim(),
       password: String(formData.get("password") ?? ""),
-      displayName: String(formData.get("displayName") ?? "").trim(),
     };
     try {
-      const response = await apiFetch(`/auth/${authMode}`, {
+      const response = await apiFetch("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -481,7 +475,7 @@ export default function ChessVerseApp() {
               <button onClick={logout} className="flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1 pr-3 text-xs font-semibold hover:bg-stone-50">
                 <Avatar initials={username.slice(0, 2).toUpperCase()} className="h-7 w-7 bg-orange-100" /><span className="hidden sm:inline">{username}</span><ChevronDown size={14} />
               </button>
-            ) : <Button size="sm" onClick={() => { setAuthMode("login"); setAuthOpen(true); }}>Anmelden</Button>}
+            ) : <Button size="sm" onClick={() => setAuthOpen(true)}>Anmelden</Button>}
           </div>
         </div>
       </header>
@@ -532,7 +526,7 @@ export default function ChessVerseApp() {
                 <p className="mb-5 max-w-sm text-[13px] leading-5 text-stone-300">Finde deine nächste Partie, teile gute Züge und lerne Menschen kennen, die Schach genauso lieben wie du.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => document.getElementById("play-board")?.scrollIntoView({ behavior: "smooth" })}><Swords size={15} /> Partie starten</Button>
-                  <Button size="sm" variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/15" onClick={() => { setAuthMode("register"); setAuthOpen(true); }}><Users size={15} /> Community entdecken</Button>
+                  <Button size="sm" variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/15" onClick={() => setAuthOpen(true)}><Users size={15} /> Anmelden</Button>
                 </div>
               </div>
               <div className="relative mr-2 hidden h-36 w-28 shrink-0 items-center justify-center sm:flex" aria-hidden="true">
@@ -707,7 +701,7 @@ export default function ChessVerseApp() {
           ) : (
             <div className="space-y-3">
               <p role="status" className="text-sm text-stone-500">{profileNotice}</p>
-              <Button className="w-full" onClick={() => { setProfileOpen(false); setAuthMode("login"); setAuthOpen(true); }}>Anmelden</Button>
+              <Button className="w-full" onClick={() => { setProfileOpen(false); setAuthOpen(true); }}>Anmelden</Button>
             </div>
           )}
         </DialogContent>
@@ -716,21 +710,14 @@ export default function ChessVerseApp() {
       <Dialog open={authOpen} onOpenChange={setAuthOpen}>
         <DialogContent>
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Crown size={22} /></div>
-          <DialogTitle className="text-xl font-bold tracking-tight">{authMode === "register" ? "Finde deinen Platz." : "Schön, dich wiederzusehen."}</DialogTitle>
-          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">{authMode === "register" ? "Erstelle dein kostenloses ChessVerse-Konto." : "Melde dich an und mach dort weiter, wo du aufgehört hast."}</DialogDescription>
+          <DialogTitle className="text-xl font-bold tracking-tight">Schön, dich wiederzusehen.</DialogTitle>
+          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">Melde dich an und mach dort weiter, wo du aufgehört hast.</DialogDescription>
           <form onSubmit={submitAuth} className="space-y-3">
-            {authMode === "register" && <label className="block text-xs font-semibold text-stone-600">Anzeigename<input name="displayName" required className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Wie sollen wir dich nennen?" /></label>}
-            <label className="block text-xs font-semibold text-stone-600">Benutzername<input name="username" required minLength={3} className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="dein-benutzername" /></label>
-            {authMode === "register" && <label className="block text-xs font-semibold text-stone-600">E-Mail<input type="email" name="email" required className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="du@beispiel.de" /></label>}
-            <label className="block text-xs font-semibold text-stone-600">Passwort<input type="password" name="password" required minLength={8} className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Mindestens 8 Zeichen" /></label>
+            <label className="block text-xs font-semibold text-stone-600">Benutzername<input name="username" required minLength={3} defaultValue="admin" className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Benutzername" /></label>
+            <label className="block text-xs font-semibold text-stone-600">Passwort<input type="password" name="password" required minLength={1} className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Passwort eingeben" /></label>
             {notice && <p role="alert" className="text-xs text-rose-600">{notice}</p>}
-            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Einen Moment …" : authMode === "register" ? "Kostenloses Konto erstellen" : "Anmelden"}</Button>
+            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Einen Moment …" : "Anmelden"}</Button>
           </form>
-          <p className="mt-4 text-center text-xs text-stone-500">{authMode === "register" ? "Schon dabei?" : "Neu bei ChessVerse?"}{" "}
-            <button className="font-semibold text-orange-700 hover:underline" onClick={() => { setNotice(""); setAuthMode(authMode === "register" ? "login" : "register"); }}>
-              {authMode === "register" ? "Anmelden" : "Konto erstellen"}
-            </button>
-          </p>
           <p className="mt-4 flex items-center justify-center gap-1 text-[10px] text-stone-400"><ShieldCheck size={12} /> Deine Daten bleiben geschützt.</p>
         </DialogContent>
       </Dialog>
