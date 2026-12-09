@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import Link from "next/link";
 import {
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { API_BASE_URL, apiFetch } from "@/components/api";
+import ChessPiece from "@/components/chess-piece";
 import packageJson from "../package.json";
 
 type AuthMode = "login" | "register";
@@ -55,61 +56,6 @@ const initialPosts: FeedPost[] = [
     likes: 31, comments: 9, tag: "COMMUNITY",
   },
 ];
-
-function ChessPiece({ type, color }: { type: string; color: "w" | "b" }) {
-  const gradientId = useId().replace(/:/g, "");
-  const fill = color === "w" ? `url(#${gradientId}-white)` : `url(#${gradientId}-black)`;
-  const stroke = color === "w" ? "#73563e" : "#29231e";
-  const accent = color === "w" ? "#fffaf0" : "#a98b69";
-  const common = { fill, stroke, strokeWidth: 3.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
-
-  return (
-    <svg className="chess-piece" viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${gradientId}-white`} x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stopColor="#fffefb" />
-          <stop offset="1" stopColor="#e9ddcc" />
-        </linearGradient>
-        <linearGradient id={`${gradientId}-black`} x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stopColor="#5a5147" />
-          <stop offset="1" stopColor="#292621" />
-        </linearGradient>
-      </defs>
-      {type === "p" && <>
-        <circle cx="50" cy="24" r="13" {...common} />
-        <path d="M40 38c0 12-4 18-13 30h46C64 56 60 50 60 38c-6 5-14 5-20 0Z" {...common} />
-        <path d="M31 73h38l7 10H24l7-10Z" {...common} />
-      </>}
-      {type === "r" && <>
-        <path d="M26 18h13v12h8V18h7v12h8V18h13v23l-7 8 6 25H26l6-25-6-8V18Z" {...common} />
-        <path d="M32 75h36l7 9H25l7-9Z" {...common} />
-      </>}
-      {type === "n" && <>
-        <path d="M26 79c4-13 7-25 16-35l-8-10 4-17 13 12 11-2 12 12-4 23 10 17H26Z" {...common} />
-        <path d="m38 34 8 5-7 5M63 40l-7 3" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="61" cy="32" r="2.5" fill={accent} />
-        <path d="M24 80h54l4 7H20l4-7Z" {...common} />
-      </>}
-      {type === "b" && <>
-        <path d="M50 14c-11 0-19 9-19 20 0 8 5 14 12 18-6 8-11 16-16 24h46c-5-8-10-16-16-24 7-4 12-10 12-18 0-11-8-20-19-20Z" {...common} />
-        <path d="m43 24 14 19" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
-        <path d="M30 77h40l7 8H23l7-8Z" {...common} />
-      </>}
-      {type === "q" && <>
-        <path d="m23 31 16 13 11-23 11 23 16-13-7 40H30l-7-40Z" {...common} />
-        <circle cx="22" cy="26" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
-        <circle cx="50" cy="17" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
-        <circle cx="78" cy="26" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
-        <path d="M30 73h40l7 11H23l7-11Z" {...common} />
-      </>}
-      {type === "k" && <>
-        <path d="M44 12h12v10h10v12H56v8c3 10 11 18 18 29H26c7-11 15-19 18-29v-8H32V22h12V12Z" {...common} />
-        <path d="M50 15v18M41 24h18" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
-        <path d="M29 73h42l7 11H22l7-11Z" {...common} />
-      </>}
-    </svg>
-  );
-}
 
 function Avatar({ initials, className = "" }: { initials: string; className?: string }) {
   return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold text-stone-700 ${className}`}>{initials}</span>;

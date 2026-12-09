@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import Link from "next/link";
-import { ArrowDown, ChevronLeft, ChevronRight, Crown, RotateCw } from "lucide-react";
+import { ArrowDown, ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, apiFetch } from "@/components/api";
+import ChessPiece from "@/components/chess-piece";
 
 type SavedAnalysisResponse = {
   pgn: string;
@@ -28,29 +29,13 @@ function copyGameWithHistory(source: Chess) {
   return copy;
 }
 
-const pieceSymbols = {
-  w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
-  b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" },
-} as const;
-
-function ChessPiece({ type, color }: { type: keyof typeof pieceSymbols.w; color: "w" | "b" }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none select-none text-[clamp(32px,7vw,52px)] leading-none"
-      style={{ fontFamily: '"Segoe UI Symbol", "Arial Unicode MS", serif' }}
-    >
-      {pieceSymbols[color][type]}
-    </span>
-  );
-}
-
 export default function AnalysisBoard() {
   const [game, setGame] = useState(() => new Chess());
   const [plyCursor, setPlyCursor] = useState(0);
   const [selected, setSelected] = useState<Square | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [boardSize, setBoardSize] = useState(460);
+  const boardResizeStart = useRef<{ pointerId: number; clientX: number; size: number } | null>(null);
   const [analysisReady, setAnalysisReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState("Analyse wird geladen …");
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -179,6 +164,22 @@ export default function AnalysisBoard() {
     setSelected(null);
   }
 
+  function startBoardResize(event: React.PointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    boardResizeStart.current = { pointerId: event.pointerId, clientX: event.clientX, size: boardSize };
+  }
+
+  function resizeBoard(event: React.PointerEvent<HTMLButtonElement>) {
+    const start = boardResizeStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    setBoardSize(Math.max(360, Math.min(560, start.size + event.clientX - start.clientX)));
+  }
+
+  function stopBoardResize(event: React.PointerEvent<HTMLButtonElement>) {
+    if (boardResizeStart.current?.pointerId === event.pointerId) boardResizeStart.current = null;
+  }
+
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/95 backdrop-blur">
@@ -187,7 +188,9 @@ export default function AnalysisBoard() {
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-500 text-white"><Crown size={20} /></span>
             chess<span className="-ml-2 font-medium text-stone-500">verse</span>
           </Link>
-          <Link href="/" className="text-xs font-medium text-stone-500 hover:text-orange-700">Zur Startseite</Link>
+          <Link href="/" className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
+            <Home size={14} /> Zur Startseite
+          </Link>
         </div>
       </header>
 
@@ -206,54 +209,57 @@ export default function AnalysisBoard() {
             <Button size="sm" variant="outline" onClick={resetAnalysis}>
               <ArrowDown size={15} className="rotate-180" /> Neu starten
             </Button>
-            <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-3 text-xs text-stone-500 sm:max-w-[260px]">
-              <span className="shrink-0">Brettgröße</span>
-              <input
-                type="range"
-                min="360"
-                max="560"
-                step="20"
-                value={boardSize}
-                onChange={(event) => setBoardSize(Number(event.target.value))}
-                aria-label="Brettgröße"
-                className="min-w-0 flex-1 accent-orange-600"
-              />
-              <span className="w-10 text-right">{boardSize}px</span>
-            </label>
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.8fr)]">
             <div className="min-w-0">
               <div
-                className="mx-auto overflow-hidden rounded-md border border-stone-200"
+                className="mx-auto"
                 style={{ width: `${boardSize}px`, maxWidth: "100%" }}
               >
-                <div className="chess-board-grid">
-                  {Array.from({ length: 64 }, (_, index) => {
-                    const displayRow = Math.floor(index / 8);
-                    const displayColumn = index % 8;
-                    const rowIndex = flipped ? 7 - displayRow : displayRow;
-                    const columnIndex = flipped ? 7 - displayColumn : displayColumn;
-                    const square = `${"abcdefgh"[columnIndex]}${8 - rowIndex}` as Square;
-                    const piece = board[rowIndex][columnIndex];
-                    const isLight = (rowIndex + columnIndex) % 2 === 0;
-                    const isSelected = selected === square;
-                    const isLast = lastMove?.from === square || lastMove?.to === square;
-                    const isLegal = legalTargets.includes(square);
-                    return (
-                      <button
-                        key={square}
-                        onClick={() => chooseSquare(square)}
-                        aria-label={square}
-                        className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${position.isCheck() && piece?.type === "k" && piece.color === position.turn() ? " checked" : ""}`}
-                      >
-                        {displayColumn === 0 && <span className="board-coord rank">{8 - rowIndex}</span>}
-                        {displayRow === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
-                        {piece && <ChessPiece type={piece.type} color={piece.color} />}
-                        {isLegal && <span className={`legal-dot${piece ? " capture" : ""}`} />}
-                      </button>
-                    );
-                  })}
+                <div className="w-full overflow-hidden rounded-md border border-stone-200">
+                  <div className="chess-board-grid">
+                    {Array.from({ length: 64 }, (_, index) => {
+                      const displayRow = Math.floor(index / 8);
+                      const displayColumn = index % 8;
+                      const rowIndex = flipped ? 7 - displayRow : displayRow;
+                      const columnIndex = flipped ? 7 - displayColumn : displayColumn;
+                      const square = `${"abcdefgh"[columnIndex]}${8 - rowIndex}` as Square;
+                      const piece = board[rowIndex][columnIndex];
+                      const isLight = (rowIndex + columnIndex) % 2 === 0;
+                      const isSelected = selected === square;
+                      const isLast = lastMove?.from === square || lastMove?.to === square;
+                      const isLegal = legalTargets.includes(square);
+                      return (
+                        <button
+                          key={square}
+                          onClick={() => chooseSquare(square)}
+                          aria-label={square}
+                          className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${position.isCheck() && piece?.type === "k" && piece.color === position.turn() ? " checked" : ""}`}
+                        >
+                          {displayColumn === 0 && <span className="board-coord rank">{8 - rowIndex}</span>}
+                          {displayRow === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
+                          {piece && <ChessPiece type={piece.type} color={piece.color} />}
+                          {isLegal && <span className={`legal-dot${piece ? " capture" : ""}`} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    aria-label="Brettgröße durch Ziehen ändern"
+                    title="Ziehen, um die Brettgröße zu ändern"
+                    onPointerDown={startBoardResize}
+                    onPointerMove={resizeBoard}
+                    onPointerUp={stopBoardResize}
+                    onPointerCancel={stopBoardResize}
+                    onLostPointerCapture={stopBoardResize}
+                    className="mt-1 grid h-8 w-8 touch-none cursor-nwse-resize place-items-center rounded-lg border border-stone-500 bg-stone-800 text-white shadow-md hover:bg-orange-600"
+                  >
+                    <Grip size={16} />
+                  </button>
                 </div>
               </div>
               <p className="mt-2 text-center text-xs text-stone-500">
@@ -261,6 +267,7 @@ export default function AnalysisBoard() {
                   ? position.isCheckmate() ? "Schachmatt" : "Remis"
                   : position.turn() === "w" ? "Weiß am Zug" : "Schwarz am Zug"}
               </p>
+              <p className="mt-1 text-center text-[10px] text-stone-400">Ziehe den Griff unter der rechten Ecke, um die Brettgröße anzupassen.</p>
             </div>
 
             <section className="min-w-0">
