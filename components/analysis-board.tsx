@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import Link from "next/link";
-import { ArrowDown, ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, apiFetch } from "@/components/api";
 import ChessPiece from "@/components/chess-piece";
@@ -37,7 +37,7 @@ export default function AnalysisBoard() {
   const [boardSize, setBoardSize] = useState(460);
   const boardResizeStart = useRef<{ pointerId: number; clientX: number; size: number } | null>(null);
   const [analysisReady, setAnalysisReady] = useState(false);
-  const [saveStatus, setSaveStatus] = useState("Analyse wird geladen …");
+  const [saveStatus, setSaveStatus] = useState(API_BASE_URL ? "Analyse wird geladen …" : "");
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function AnalysisBoard() {
   useEffect(() => {
     const token = window.sessionStorage.getItem("chessverse-token");
     if (!API_BASE_URL) {
-      setSaveStatus("Backend nicht konfiguriert – die Analyse wird nicht dauerhaft gespeichert.");
+      setSaveStatus("");
       return;
     }
     if (!token) {
@@ -147,15 +147,37 @@ export default function AnalysisBoard() {
   function chooseSquare(square: Square) {
     if (position.isGameOver()) return;
     if (selected && legalTargets.includes(square)) {
-      const next = copyGameWithHistory(position);
-      next.move({ from: selected, to: square, promotion: "q" });
-      setGame(next);
-      setPlyCursor(next.history().length);
-      setSelected(null);
+      movePiece(selected, square);
       return;
     }
     if (position.get(square)?.color === position.turn()) setSelected(square);
     else setSelected(null);
+  }
+
+  function movePiece(from: Square, to: Square) {
+    if (!position.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
+    const next = copyGameWithHistory(position);
+    next.move({ from, to, promotion: "q" });
+    setGame(next);
+    setPlyCursor(next.history().length);
+    setSelected(null);
+  }
+
+  function startPieceDrag(event: DragEvent<HTMLButtonElement>, square: Square) {
+    if (position.isGameOver() || position.get(square)?.color !== position.turn()) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", square);
+    setSelected(square);
+  }
+
+  function dropPiece(event: DragEvent<HTMLButtonElement>, square: Square) {
+    event.preventDefault();
+    const rawFrom = event.dataTransfer.getData("text/plain");
+    if (/^[a-h][1-8]$/.test(rawFrom)) movePiece(rawFrom as Square, square);
+    setSelected(null);
   }
 
   function resetAnalysis() {
@@ -189,7 +211,7 @@ export default function AnalysisBoard() {
             chess<span className="-ml-2 font-medium text-stone-500">verse</span>
           </Link>
           <Link href="/" className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
-            <Home size={14} /> Zur Startseite
+            <Home size={14} /> Startseite
           </Link>
         </div>
       </header>
@@ -199,7 +221,7 @@ export default function AnalysisBoard() {
           <div className="mb-5">
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Partieanalyse</h1>
             <p className="mt-1 text-sm text-stone-500">Spiele Züge nach und springe durch die Zugfolge, ohne sie zu löschen.</p>
-            <p role="status" className="mt-2 text-xs text-stone-400">{saveStatus}</p>
+            {saveStatus && <p role="status" className="mt-2 text-xs text-stone-400">{saveStatus}</p>}
           </div>
 
           <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -207,7 +229,7 @@ export default function AnalysisBoard() {
               <RotateCw size={15} /> Brett drehen
             </Button>
             <Button size="sm" variant="outline" onClick={resetAnalysis}>
-              <ArrowDown size={15} className="rotate-180" /> Neu starten
+              Neu starten
             </Button>
           </div>
 
@@ -234,8 +256,13 @@ export default function AnalysisBoard() {
                         <button
                           key={square}
                           onClick={() => chooseSquare(square)}
+                          draggable={Boolean(piece && piece.color === position.turn() && !position.isGameOver())}
+                          onDragStart={(event) => startPieceDrag(event, square)}
+                          onDragEnd={() => setSelected(null)}
+                          onDragOver={(event) => event.preventDefault()}
+                          onDrop={(event) => dropPiece(event, square)}
                           aria-label={square}
-                          className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${position.isCheck() && piece?.type === "k" && piece.color === position.turn() ? " checked" : ""}`}
+                          className={`board-square ${isLight ? "light" : "dark"}${piece?.color === position.turn() && !position.isGameOver() ? " cursor-grab" : ""}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${position.isCheck() && piece?.type === "k" && piece.color === position.turn() ? " checked" : ""}`}
                         >
                           {displayColumn === 0 && <span className="board-coord rank">{8 - rowIndex}</span>}
                           {displayRow === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
@@ -271,10 +298,6 @@ export default function AnalysisBoard() {
             </div>
 
             <section className="min-w-0">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold">Deutsche Zugnotation</h2>
-                <span className="text-[10px] text-stone-400">K · D · T · L · S</span>
-              </div>
               <div className="mb-2 flex items-center justify-between rounded-lg bg-stone-50 p-2">
                 <Button
                   size="sm"

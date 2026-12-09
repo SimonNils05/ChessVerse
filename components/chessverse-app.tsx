@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import Link from "next/link";
 import {
@@ -220,16 +220,38 @@ export default function ChessVerseApp() {
   function chooseSquare(square: Square) {
     if (isFinished || engineThinking) return;
     if (selected && legalTargets.includes(square)) {
-      const next = new Chess(game.fen());
-      next.move({ from: selected, to: square, promotion: "q" });
-      setGame(next);
-      setSelected(null);
-      playMoveSound();
-      void saveCompletedGame(next);
+      movePiece(selected, square);
       return;
     }
     if (game.get(square)?.color === game.turn()) setSelected(square);
     else setSelected(null);
+  }
+
+  function movePiece(from: Square, to: Square) {
+    if (isFinished || engineThinking || !game.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
+    const next = new Chess(game.fen());
+    next.move({ from, to, promotion: "q" });
+    setGame(next);
+    setSelected(null);
+    playMoveSound();
+    void saveCompletedGame(next);
+  }
+
+  function startPieceDrag(event: DragEvent<HTMLButtonElement>, square: Square) {
+    if (isFinished || engineThinking || game.get(square)?.color !== game.turn()) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", square);
+    setSelected(square);
+  }
+
+  function dropPiece(event: DragEvent<HTMLButtonElement>, square: Square) {
+    event.preventDefault();
+    const rawFrom = event.dataTransfer.getData("text/plain");
+    if (/^[a-h][1-8]$/.test(rawFrom)) movePiece(rawFrom as Square, square);
+    setSelected(null);
   }
 
   async function saveCompletedGame(completedGame: Chess) {
@@ -587,8 +609,14 @@ export default function ChessVerseApp() {
                     const isLegal = legalTargets.includes(square);
                     const isSelected = selected === square;
                     const isLast = lastMove?.from === square || lastMove?.to === square;
-                    return <button key={square} onClick={() => chooseSquare(square)} aria-label={square}
-                      className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${game.isCheck() && piece?.type === "k" && piece.color === game.turn() ? " checked" : ""}`}>
+                    return <button key={square} onClick={() => chooseSquare(square)}
+                      draggable={Boolean(piece && piece.color === game.turn() && !isFinished && !engineThinking)}
+                      onDragStart={(event) => startPieceDrag(event, square)}
+                      onDragEnd={() => setSelected(null)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => dropPiece(event, square)}
+                      aria-label={square}
+                      className={`board-square ${isLight ? "light" : "dark"}${piece?.color === game.turn() && !isFinished && !engineThinking ? " cursor-grab" : ""}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${game.isCheck() && piece?.type === "k" && piece.color === game.turn() ? " checked" : ""}`}>
                       {columnIndex === 0 && <span className={`board-coord rank`}>{8 - rowIndex}</span>}
                       {rowIndex === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
                       {piece && <ChessPiece type={piece.type} color={piece.color} />}

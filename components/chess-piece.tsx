@@ -11,7 +11,7 @@ export default function ChessPiece({ type, color }: ChessPieceProps) {
   const gradientId = useId().replace(/:/g, "");
   const fill = color === "w" ? `url(#${gradientId}-white)` : `url(#${gradientId}-black)`;
   const stroke = color === "w" ? "#73563e" : "#29231e";
-  const accent = color === "w" ? "#fffaf0" : "#a98b69";
+  const accent = color === "w" ? "#73563e" : "#a98b69";
   const common = { fill, stroke, strokeWidth: 3.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
   return (
