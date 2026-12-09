@@ -28,8 +28,10 @@ button { -webkit-tap-highlight-color: transparent; }
 .legal-dot.capture { width: 90%; border: 4px solid #50453840; background: transparent; }
 html[data-theme="dark"] { color-scheme: dark; background: #1b1916; }
 html[data-theme="dark"] body { color: #eeeae2; background: #1b1916; }
+html[data-theme="dark"] header.sticky { background-color: #24211d; border-color: #423c34; }
 html[data-theme="dark"] .bg-paper { background-color: #1b1916; }
 html[data-theme="dark"] .bg-white { background-color: #24211d; }
+html[data-theme="dark"] .bg-white\/95 { background-color: rgb(36 33 29 / 95%); }
 html[data-theme="dark"] .bg-stone-50 { background-color: #2b2823; }
 html[data-theme="dark"] .bg-stone-100 { background-color: #34302a; }
 html[data-theme="dark"] .bg-orange-50 { background-color: #39291f; }

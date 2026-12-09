@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
+import Link from "next/link";
 import {
   Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, Bug, ChevronDown, ChevronRight,
   CircleHelp, Compass, Crown, Flame, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
   Moon, Plus, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords, Trophy,
-  Users, Volume2,
+  UserRound, Users, Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,6 +29,12 @@ type FeedPost = {
   tag?: string;
   liked?: boolean;
   persisted?: boolean;
+};
+type PlayedGame = {
+  id: number;
+  result: string;
+  pgn: string;
+  playedAt: string;
 };
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -138,15 +145,23 @@ export default function ChessVerseApp() {
   const [authMode, setAuthMode] = useState<AuthMode>("register");
   const [notice, setNotice] = useState("");
   const [username, setUsername] = useState("");
+  const [accountUsername, setAccountUsername] = useState("");
+  const [accountRating, setAccountRating] = useState(1200);
   const [busy, setBusy] = useState(false);
   const [engineThinking, setEngineThinking] = useState(false);
   const [feedNotice, setFeedNotice] = useState("");
   const [following, setFollowing] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [playedGames, setPlayedGames] = useState<PlayedGame[]>([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileNotice, setProfileNotice] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [volume, setVolume] = useState(35);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const audioContext = useRef<AudioContext | null>(null);
+  const gameSequence = useRef(0);
+  const savedGameSequence = useRef<number | null>(null);
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("chessverse-theme");
@@ -178,7 +193,11 @@ export default function ChessVerseApp() {
           }
           const data = await response.json();
           const userLabel = data.displayName || data.username;
-          if (active && typeof userLabel === "string") setUsername(userLabel);
+          if (active && typeof userLabel === "string") {
+            setUsername(userLabel);
+            setAccountUsername(data.username);
+            setAccountRating(data.rating);
+          }
         })
         .catch(() => {
           window.sessionStorage.removeItem("chessverse-token");
@@ -222,6 +241,35 @@ export default function ChessVerseApp() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!profileOpen) return;
+    if (!API_BASE_URL || !window.sessionStorage.getItem("chessverse-token")) {
+      setPlayedGames([]);
+      setProfileLoading(false);
+      setProfileNotice(username
+        ? "Die Spielhistorie benötigt ein verbundenes Backend."
+        : "Melde dich an, um dein Profil und deine gespeicherten Partien zu sehen.");
+      return;
+    }
+
+    let active = true;
+    setProfileLoading(true);
+    setProfileNotice("");
+    apiFetch("/games/me", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Die Spielhistorie konnte nicht geladen werden.");
+        const data: PlayedGame[] = await response.json();
+        if (active) setPlayedGames(data);
+      })
+      .catch((error) => {
+        if (active) setProfileNotice(error instanceof Error ? error.message : "Die Spielhistorie konnte nicht geladen werden.");
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+    return () => { active = false; };
+  }, [profileOpen, username]);
+
   const board = game.board();
   const history = game.history();
   const verboseHistory = game.history({ verbose: true });
@@ -241,10 +289,37 @@ export default function ChessVerseApp() {
       setGame(next);
       setSelected(null);
       playMoveSound();
+      void saveCompletedGame(next);
       return;
     }
     if (game.get(square)?.color === game.turn()) setSelected(square);
     else setSelected(null);
+  }
+
+  async function saveCompletedGame(completedGame: Chess) {
+    const sessionToken = window.sessionStorage.getItem("chessverse-token");
+    if (!completedGame.isGameOver() || !API_BASE_URL || !sessionToken) return;
+    if (savedGameSequence.current === gameSequence.current) return;
+    savedGameSequence.current = gameSequence.current;
+    const result = completedGame.isDraw()
+      ? "1/2-1/2"
+      : completedGame.turn() === "w" ? "0-1" : "1-0";
+    try {
+      const response = await apiFetch("/games", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ result, pgn: completedGame.pgn() }),
+      });
+      if (!response.ok) throw new Error("Die beendete Partie konnte nicht gespeichert werden.");
+      const savedGame: PlayedGame = await response.json();
+      if (window.sessionStorage.getItem("chessverse-token") === sessionToken) {
+        setPlayedGames((current) => [savedGame, ...current].slice(0, 50));
+      }
+    } catch (error) {
+      savedGameSequence.current = null;
+      if (window.sessionStorage.getItem("chessverse-token") !== sessionToken) return;
+      setNotice(error instanceof Error ? error.message : "Die beendete Partie konnte nicht gespeichert werden.");
+    }
   }
 
   function playMoveSound() {
@@ -265,6 +340,7 @@ export default function ChessVerseApp() {
   }
 
   function resetGame() {
+    gameSequence.current += 1;
     setGame(new Chess());
     setSelected(null);
     setEngineThinking(false);
@@ -272,6 +348,7 @@ export default function ChessVerseApp() {
 
   function undoMove() {
     if (!history.length) return;
+    if (isFinished) gameSequence.current += 1;
     const next = new Chess(game.fen());
     next.undo();
     setGame(next);
@@ -368,6 +445,8 @@ export default function ChessVerseApp() {
       if (typeof data.token !== "string") throw new Error("Der Server hat kein Sitzungstoken zurückgegeben.");
       window.sessionStorage.setItem("chessverse-token", data.token);
       setUsername(data.displayName || data.username);
+      setAccountUsername(data.username);
+      setAccountRating(data.rating);
       setAuthOpen(false);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Verbindung zum Server fehlgeschlagen.");
@@ -395,6 +474,7 @@ export default function ChessVerseApp() {
         const next = new Chess(game.fen());
         next.move({ from: data.bestMove.slice(0, 2), to: data.bestMove.slice(2, 4), promotion: data.bestMove[4] || "q" });
         setGame(next);
+        void saveCompletedGame(next);
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Analyse fehlgeschlagen.");
@@ -406,6 +486,9 @@ export default function ChessVerseApp() {
   async function logout() {
     window.sessionStorage.removeItem("chessverse-token");
     setUsername("");
+    setAccountUsername("");
+    setAccountRating(1200);
+    setPlayedGames([]);
   }
 
   function toggleFollow(name: string) {
@@ -435,6 +518,7 @@ export default function ChessVerseApp() {
           <div className="flex items-center gap-2.5">
             <Button variant="ghost" size="icon" className="relative hidden sm:inline-flex" aria-label="Benachrichtigungen"><Bell size={18} /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-orange-500 ring-2 ring-white" /></Button>
             <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen"><Settings size={18} /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} aria-label="Mein Profil"><UserRound size={18} /></Button>
             {username ? (
               <button onClick={logout} className="flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1 pr-3 text-xs font-semibold hover:bg-stone-50">
                 <Avatar initials={username.slice(0, 2).toUpperCase()} className="h-7 w-7 bg-orange-100" /><span className="hidden sm:inline">{username}</span><ChevronDown size={14} />
@@ -452,6 +536,7 @@ export default function ChessVerseApp() {
               <SidebarLink icon={Gamepad2} label="Spielen" />
               <SidebarLink icon={Compass} label="Entdecken" />
               <SidebarLink icon={Users} label="Community" badge="3" />
+              <SidebarLink icon={UserRound} label="Profil" onClick={() => setProfileOpen(true)} />
             </div>
             <div>
               <div className="mb-2 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[.13em] text-stone-400">Dein Schach <ChevronDown size={13} /></div>
@@ -469,7 +554,9 @@ export default function ChessVerseApp() {
             <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">
               <div className="flex gap-3 px-3 text-[11px] leading-5 text-stone-400">
-                <button className="hover:text-stone-600">Über uns</button><button className="hover:text-stone-600">Regeln</button><button className="hover:text-stone-600">Datenschutz</button>
+                <button className="hover:text-stone-600">Über uns</button>
+                <Link href="/regeln" className="hover:text-stone-600">Regeln</Link>
+                <Link href="/datenschutz" className="hover:text-stone-600">Datenschutz</Link>
               </div>
               <p className="px-3 pt-2 text-[10px] text-stone-400">© 2026 ChessVerse</p>
             </div>
@@ -614,6 +701,54 @@ export default function ChessVerseApp() {
         </aside>
       </div>
 
+      <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><UserRound size={21} /></div>
+          <DialogTitle className="text-xl font-bold tracking-tight">Mein Profil</DialogTitle>
+          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">Dein Konto und deine zuletzt gespielten Partien.</DialogDescription>
+          {username ? (
+            <div className="space-y-5">
+              <Card className="flex items-center gap-3 p-4">
+                <Avatar initials={username.slice(0, 2).toUpperCase()} className="bg-orange-100 text-orange-800" />
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-sm">{username}</strong>
+                  <span className="text-xs text-stone-500">@{accountUsername} · ELO {accountRating}</span>
+                </div>
+              </Card>
+              <section>
+                <h3 className="mb-3 text-sm font-bold">Gespielte Partien</h3>
+                {profileLoading && <p className="text-sm text-stone-500">Partien werden geladen …</p>}
+                {profileNotice && <p role="status" className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-800">{profileNotice}</p>}
+                {!profileLoading && !profileNotice && playedGames.length === 0 && (
+                  <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-500">Noch keine abgeschlossenen Partien gespeichert.</p>
+                )}
+                <div className="space-y-2">
+                  {playedGames.map((playedGame) => (
+                    <article key={playedGame.id} className="rounded-lg border border-stone-200 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <strong className="text-xs">
+                          {playedGame.result === "1-0" ? "Weiß gewinnt" : playedGame.result === "0-1" ? "Schwarz gewinnt" : "Remis"}
+                        </strong>
+                        <time className="shrink-0 text-[10px] text-stone-400">{new Date(playedGame.playedAt).toLocaleDateString("de-DE")}</time>
+                      </div>
+                      <details className="mt-2 text-xs text-stone-500">
+                        <summary className="cursor-pointer hover:text-orange-700">Partie anzeigen</summary>
+                        <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-stone-50 p-2 text-[10px] leading-4">{playedGame.pgn}</pre>
+                      </details>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p role="status" className="text-sm text-stone-500">{profileNotice}</p>
+              <Button className="w-full" onClick={() => { setProfileOpen(false); setAuthMode("login"); setAuthOpen(true); }}>Anmelden</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={authOpen} onOpenChange={setAuthOpen}>
         <DialogContent>
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Crown size={22} /></div>
@@ -690,9 +825,11 @@ export default function ChessVerseApp() {
         </DialogContent>
       </Dialog>
       <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-7 pb-6 text-[10px] text-stone-400">
-        <span>Gemacht für ruhige Gedanken.</span>
+        <span className="flex gap-3">
+          <Link href="/regeln" className="hover:text-stone-600">Regeln</Link>
+          <Link href="/datenschutz" className="hover:text-stone-600">Datenschutz</Link>
+        </span>
         <span className="text-stone-400">Version {packageJson.version}</span>
-        <span>ChessVerse · Zug für Zug, zusammen.</span>
       </footer>
     </div>
   );
