@@ -35,6 +35,7 @@ public class AuthService {
 
     public AuthResponse register(AuthRequest request) {
         String username = request.username().trim();
+        String email = request.email() == null ? null : request.email().trim().toLowerCase();
         if (request.email() == null || request.email().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-Mail-Adresse fehlt.");
         }
@@ -44,12 +45,12 @@ public class AuthService {
         if (users.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Benutzername ist bereits vergeben.");
         }
-        if (users.existsByEmail(request.email())) {
+        if (users.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "E-Mail-Adresse ist bereits registriert.");
         }
         users.save(new AppUser(
             username,
-            request.email().trim().toLowerCase(),
+            email,
             request.displayName().trim(),
             passwordEncoder.encode(request.password())
         ));
@@ -57,10 +58,11 @@ public class AuthService {
     }
 
     public AuthResponse login(AuthRequest request) {
+        String username = request.username().trim();
         authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(request.username(), request.password())
+            new UsernamePasswordAuthenticationToken(username, request.password())
         );
-        return createResponse(request.username());
+        return createResponse(username);
     }
 
     private AuthResponse createResponse(String username) {

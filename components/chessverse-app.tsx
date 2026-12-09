@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import {
   Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, ChevronDown, ChevronRight,
@@ -58,10 +58,60 @@ const initialPosts: FeedPost[] = [
   },
 ];
 
-const pieceSymbols: Record<string, string> = {
-  wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
-  bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟",
-};
+function ChessPiece({ type, color }: { type: string; color: "w" | "b" }) {
+  const gradientId = useId().replace(/:/g, "");
+  const fill = color === "w" ? `url(#${gradientId}-white)` : `url(#${gradientId}-black)`;
+  const stroke = color === "w" ? "#73563e" : "#29231e";
+  const accent = color === "w" ? "#fffaf0" : "#a98b69";
+  const common = { fill, stroke, strokeWidth: 3.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+
+  return (
+    <svg className="chess-piece" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${gradientId}-white`} x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#fffefb" />
+          <stop offset="1" stopColor="#e9ddcc" />
+        </linearGradient>
+        <linearGradient id={`${gradientId}-black`} x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#5a5147" />
+          <stop offset="1" stopColor="#292621" />
+        </linearGradient>
+      </defs>
+      {type === "p" && <>
+        <circle cx="50" cy="24" r="13" {...common} />
+        <path d="M40 38c0 12-4 18-13 30h46C64 56 60 50 60 38c-6 5-14 5-20 0Z" {...common} />
+        <path d="M31 73h38l7 10H24l7-10Z" {...common} />
+      </>}
+      {type === "r" && <>
+        <path d="M26 18h13v12h8V18h7v12h8V18h13v23l-7 8 6 25H26l6-25-6-8V18Z" {...common} />
+        <path d="M32 75h36l7 9H25l7-9Z" {...common} />
+      </>}
+      {type === "n" && <>
+        <path d="M26 79c4-13 7-25 16-35l-8-10 4-17 13 12 11-2 12 12-4 23 10 17H26Z" {...common} />
+        <path d="m38 34 8 5-7 5M63 40l-7 3" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="61" cy="32" r="2.5" fill={accent} />
+        <path d="M24 80h54l4 7H20l4-7Z" {...common} />
+      </>}
+      {type === "b" && <>
+        <path d="M50 14c-11 0-19 9-19 20 0 8 5 14 12 18-6 8-11 16-16 24h46c-5-8-10-16-16-24 7-4 12-10 12-18 0-11-8-20-19-20Z" {...common} />
+        <path d="m43 24 14 19" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
+        <path d="M30 77h40l7 8H23l7-8Z" {...common} />
+      </>}
+      {type === "q" && <>
+        <path d="m23 31 16 13 11-23 11 23 16-13-7 40H30l-7-40Z" {...common} />
+        <circle cx="22" cy="26" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
+        <circle cx="50" cy="17" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
+        <circle cx="78" cy="26" r="5" fill={fill} stroke={stroke} strokeWidth="3" />
+        <path d="M30 73h40l7 11H23l7-11Z" {...common} />
+      </>}
+      {type === "k" && <>
+        <path d="M44 12h12v10h10v12H56v8c3 10 11 18 18 29H26c7-11 15-19 18-29v-8H32V22h12V12Z" {...common} />
+        <path d="M50 15v18M41 24h18" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        <path d="M29 73h42l7 11H22l7-11Z" {...common} />
+      </>}
+    </svg>
+  );
+}
 
 function Avatar({ initials, className = "" }: { initials: string; className?: string }) {
   return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold text-stone-700 ${className}`}>{initials}</span>;
@@ -94,16 +144,22 @@ export default function ChessVerseApp() {
   useEffect(() => {
     if (!API_BASE_URL) return;
     let active = true;
-    apiFetch("/auth/me", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const data = await response.json();
-        const userLabel = data.displayName || data.username;
-        if (active && typeof userLabel === "string") setUsername(userLabel);
-      })
-      .catch(() => {
-        if (active) setFeedNotice("Die Verbindung zum ChessVerse-Server ist gerade nicht verfügbar.");
-      });
+    if (window.sessionStorage.getItem("chessverse-token")) {
+      apiFetch("/auth/me", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) {
+            window.sessionStorage.removeItem("chessverse-token");
+            return;
+          }
+          const data = await response.json();
+          const userLabel = data.displayName || data.username;
+          if (active && typeof userLabel === "string") setUsername(userLabel);
+        })
+        .catch(() => {
+          window.sessionStorage.removeItem("chessverse-token");
+          if (active) setFeedNotice("Die Verbindung zum ChessVerse-Server ist gerade nicht verfügbar.");
+        });
+    }
 
     apiFetch("/posts", { cache: "no-store" })
       .then(async (response) => {
@@ -253,10 +309,10 @@ export default function ChessVerseApp() {
     setNotice("");
     const formData = new FormData(event.currentTarget);
     const payload = {
-      username: String(formData.get("username") ?? ""),
-      email: String(formData.get("email") ?? ""),
+      username: String(formData.get("username") ?? "").trim(),
+      email: String(formData.get("email") ?? "").trim(),
       password: String(formData.get("password") ?? ""),
-      displayName: String(formData.get("displayName") ?? ""),
+      displayName: String(formData.get("displayName") ?? "").trim(),
     };
     try {
       const response = await apiFetch(`/auth/${authMode}`, {
@@ -456,7 +512,7 @@ export default function ChessVerseApp() {
             <div className="p-3.5">
               <div className="mb-2 flex items-center justify-between px-1 text-[10px] text-stone-500"><span className="flex items-center gap-1.5"><span className="text-base">♟</span> ChessVerse Bot</span><span>1200</span></div>
               <div className="overflow-hidden rounded-md border border-stone-200">
-                <div className="grid grid-cols-8">
+                <div className="chess-board-grid">
                   {board.map((row, rowIndex) => row.map((piece, columnIndex) => {
                     const square = `${"abcdefgh"[columnIndex]}${8 - rowIndex}` as Square;
                     const isLight = (rowIndex + columnIndex) % 2 === 0;
@@ -467,7 +523,7 @@ export default function ChessVerseApp() {
                       className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${game.isCheck() && piece?.type === "k" && piece.color === game.turn() ? " checked" : ""}`}>
                       {columnIndex === 0 && <span className={`board-coord rank`}>{8 - rowIndex}</span>}
                       {rowIndex === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
-                      {piece && <span className={`board-piece ${piece.color === "w" ? "white" : "black"}`}>{pieceSymbols[`${piece.color}${piece.type}`]}</span>}
+                      {piece && <ChessPiece type={piece.type} color={piece.color} />}
                       {isLegal && <span className={`legal-dot${piece ? " capture" : ""}`} />}
                     </button>;
                   }))}

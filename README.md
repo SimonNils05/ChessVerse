@@ -19,6 +19,8 @@ Um das Backend mit der statischen Seite zu verbinden:
 
 Die Anmeldung verwendet für die statische Bereitstellung ein kurzlebiges JWT im `sessionStorage`. Verwende ausschließlich HTTPS und eine vertrauenswürdige Backend-Origin.
 
+Für lokale Entwicklung stellt Docker Compose PostgreSQL unter `localhost:5432` bereit; Spring Boot verbindet sich mit diesem Datenbankdienst und legt die benötigten Tabellen beim Start an. Der Frontend-Build erhält die API-Adresse `http://localhost:8080`. Für GitHub Pages muss `API_BASE_URL` als Actions-Variable auf eine öffentlich erreichbare HTTPS-API zeigen und deren `CORS_ALLOWED_ORIGINS` die GitHub-Pages-Origin enthalten. Ohne diese Einstellung bleibt die Website im lokalen Demo-Modus und kann keine Konten dauerhaft speichern.
+
 ## Lokal starten
 
 Nur das Frontend:
