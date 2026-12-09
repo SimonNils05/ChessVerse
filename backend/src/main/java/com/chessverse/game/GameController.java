@@ -10,8 +10,10 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,11 +25,18 @@ import org.springframework.web.server.ResponseStatusException;
 public class GameController {
     private final StockfishService stockfish;
     private final PlayedGameRepository playedGames;
+    private final SavedAnalysisRepository savedAnalyses;
     private final UserRepository users;
 
-    public GameController(StockfishService stockfish, PlayedGameRepository playedGames, UserRepository users) {
+    public GameController(
+        StockfishService stockfish,
+        PlayedGameRepository playedGames,
+        SavedAnalysisRepository savedAnalyses,
+        UserRepository users
+    ) {
         this.stockfish = stockfish;
         this.playedGames = playedGames;
+        this.savedAnalyses = savedAnalyses;
         this.users = users;
     }
 
@@ -57,6 +66,27 @@ public class GameController {
         return PlayedGameResponse.from(playedGames.save(
             new PlayedGame(findUser(principal), request.result(), request.pgn())
         ));
+    }
+
+    @GetMapping("/analysis/me")
+    @Transactional(readOnly = true)
+    public SavedAnalysisResponse myAnalysis(@AuthenticationPrincipal UserDetails principal) {
+        return savedAnalyses.findByUser(findUser(principal))
+            .map(SavedAnalysisResponse::from)
+            .orElseGet(() -> new SavedAnalysisResponse("", null));
+    }
+
+    @PutMapping("/analysis/me")
+    @Transactional
+    public SavedAnalysisResponse saveMyAnalysis(
+        @Valid @RequestBody SaveAnalysisRequest request,
+        @AuthenticationPrincipal UserDetails principal
+    ) {
+        AppUser user = findUser(principal);
+        SavedAnalysis analysis = savedAnalyses.findByUser(user)
+            .orElseGet(() -> new SavedAnalysis(user, request.pgn()));
+        analysis.updatePgn(request.pgn());
+        return SavedAnalysisResponse.from(savedAnalyses.save(analysis));
     }
 
     private AppUser findUser(UserDetails principal) {

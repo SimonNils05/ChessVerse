@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           <li><strong>Kontodaten:</strong> Benutzername, E-Mail-Adresse, Anzeigename, Passwort-Hash, Spielstärke und Erstellungszeitpunkt. Das Passwort wird im Backend mit BCrypt gehasht; es wird nicht im Klartext gespeichert.</li>
           <li><strong>Community:</strong> veröffentlichte Beiträge, Zeitpunkt, Benutzername und Anzeigename sowie Likes. Beiträge und Profildaten können anderen Besuchenden im Feed angezeigt werden.</li>
           <li><strong>Anmeldung:</strong> Nach erfolgreicher Anmeldung wird ein kurzlebiges Sitzungstoken im Session-Speicher des Browsers abgelegt und für geschützte API-Anfragen verwendet. Der Session-Speicher wird normalerweise beim Schließen des Browser-Tabs geleert.</li>
-          <li><strong>Partien und Analysen:</strong> Wenn du die Engine nutzt, wird die Schachstellung (FEN) an das konfigurierte Backend zur Berechnung gesendet. Abgeschlossene Partien werden für angemeldete Konten mit Ergebnis, PGN-Zugliste und Zeitpunkt in der Spielhistorie gespeichert.</li>
+          <li><strong>Partien und Analysen:</strong> Wenn du die Engine nutzt, wird die Schachstellung (FEN) an das konfigurierte Backend zur Berechnung gesendet. Abgeschlossene Partien werden für angemeldete Konten mit Ergebnis, PGN-Zugliste und Zeitpunkt in der Spielhistorie gespeichert. Die aktuelle Zugfolge der Analyse wird während der Bearbeitung als persönlicher Zwischenstand im Konto aktualisiert; ein Neustart ersetzt diesen Zwischenstand.</li>
           <li><strong>Einstellungen:</strong> Hell-/Dunkelmodus und Zuglautstärke werden lokal im Speicher deines Browsers (localStorage) abgelegt und nicht als Kontodaten an ChessVerse übermittelt.</li>
         </ul>
       </section>
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="mb-2 text-base font-bold text-stone-800">6. Speicherdauer und Löschung</h2>
         <p>
-          Kontodaten, Community-Inhalte und gespeicherte Partien werden in der konfigurierten Backend-Datenbank gespeichert. Das aktuelle Backend
+          Kontodaten, Community-Inhalte, gespeicherte Partien und der persönliche Analyse-Zwischenstand werden in der konfigurierten Backend-Datenbank gespeichert. Das aktuelle Backend
           bietet keine Funktion zur Selbstbedienungs-Löschung und keine automatisierte Löschfrist. Der Betreiber muss ein
           konkretes Löschkonzept festlegen und umsetzen. Bis dahin kannst du eine Löschung oder Auskunft über die oben
           einzutragende Kontaktadresse anfragen; gesetzliche Aufbewahrungspflichten bleiben unberührt.

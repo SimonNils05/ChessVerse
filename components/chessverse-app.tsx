@@ -6,12 +6,13 @@ import Link from "next/link";
 import {
   Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, Bug, ChevronDown, ChevronRight,
   CircleHelp, Compass, Crown, Flame, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
-  Moon, Plus, RotateCw, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords,
+  Moon, Plus, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords,
   Trophy, UserRound, Users, Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { API_BASE_URL, apiFetch } from "@/components/api";
 import packageJson from "../package.json";
 
 type AuthMode = "login" | "register";
@@ -36,26 +37,6 @@ type PlayedGame = {
   pgn: string;
   playedAt: string;
 };
-
-const germanPieceLetters: Record<string, string> = { K: "K", Q: "D", R: "T", B: "L", N: "S" };
-
-function toGermanNotation(san: string) {
-  return san
-    .replace(/^([KQRBN])/, (_match, piece: string) => germanPieceLetters[piece])
-    .replace(/=([QRBN])/g, (_match, piece: string) => `=${germanPieceLetters[piece]}`);
-}
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
-
-function apiFetch(path: string, init: RequestInit = {}) {
-  if (!API_BASE_URL) throw new Error("Für Community-Funktionen ist kein Backend konfiguriert.");
-  const headers = new Headers(init.headers);
-  if (typeof window !== "undefined") {
-    const token = window.sessionStorage.getItem("chessverse-token");
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-  }
-  return fetch(`${API_BASE_URL}/api${path}`, { ...init, headers });
-}
 
 const initialPosts: FeedPost[] = [
   {
@@ -134,14 +115,16 @@ function Avatar({ initials, className = "" }: { initials: string; className?: st
   return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold text-stone-700 ${className}`}>{initials}</span>;
 }
 
-function SidebarLink({ icon: Icon, label, active = false, badge, onClick }: { icon: typeof Home; label: string; active?: boolean; badge?: string; onClick?: () => void }) {
-  return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition ${active ? "bg-orange-50 font-semibold text-orange-700" : "text-stone-600 hover:bg-stone-100"}`}>
+function SidebarLink({ icon: Icon, label, active = false, badge, onClick, href }: { icon: typeof Home; label: string; active?: boolean; badge?: string; onClick?: () => void; href?: string }) {
+  const className = `flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition ${active ? "bg-orange-50 font-semibold text-orange-700" : "text-stone-600 hover:bg-stone-100"}`;
+  const content = <>
       <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
       <span className="flex-1">{label}</span>
       {badge && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700">{badge}</span>}
-    </button>
-  );
+  </>;
+  return href
+    ? <Link href={href} className={className}>{content}</Link>
+    : <button onClick={onClick} className={className}>{content}</button>;
 }
 
 export default function ChessVerseApp() {
@@ -161,11 +144,6 @@ export default function ChessVerseApp() {
   const [following, setFollowing] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [analysisOpen, setAnalysisOpen] = useState(false);
-  const [analysisGame, setAnalysisGame] = useState(() => new Chess());
-  const [analysisSelected, setAnalysisSelected] = useState<Square | null>(null);
-  const [analysisFlipped, setAnalysisFlipped] = useState(false);
-  const [analysisBoardSize, setAnalysisBoardSize] = useState(460);
   const [playedGames, setPlayedGames] = useState<PlayedGame[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
@@ -293,32 +271,6 @@ export default function ChessVerseApp() {
   );
   const isFinished = game.isGameOver();
   const currentPlayer = game.turn() === "w" ? "Weiß" : "Schwarz";
-  const analysisBoard = analysisGame.board();
-  const analysisHistory = analysisGame.history({ verbose: true });
-  const analysisLastMove = analysisHistory[analysisHistory.length - 1];
-  const analysisLegalTargets = useMemo(
-    () => analysisSelected ? analysisGame.moves({ square: analysisSelected, verbose: true }).map((move) => move.to) : [],
-    [analysisGame, analysisSelected],
-  );
-  const analysisMovePairs = Array.from({ length: Math.ceil(analysisHistory.length / 2) }, (_, index) => ({
-    number: index + 1,
-    white: toGermanNotation(analysisHistory[index * 2].san),
-    black: analysisHistory[index * 2 + 1] ? toGermanNotation(analysisHistory[index * 2 + 1].san) : "",
-  }));
-
-  function chooseAnalysisSquare(square: Square) {
-    if (analysisGame.isGameOver()) return;
-    if (analysisSelected && analysisLegalTargets.includes(square)) {
-      const next = new Chess(analysisGame.fen());
-      next.move({ from: analysisSelected, to: square, promotion: "q" });
-      setAnalysisGame(next);
-      setAnalysisSelected(null);
-      return;
-    }
-    if (analysisGame.get(square)?.color === analysisGame.turn()) setAnalysisSelected(square);
-    else setAnalysisSelected(null);
-  }
-
   function chooseSquare(square: Square) {
     if (isFinished || engineThinking) return;
     if (selected && legalTargets.includes(square)) {
@@ -581,7 +533,7 @@ export default function ChessVerseApp() {
               <div className="space-y-1">
                 <SidebarLink icon={Swords} label="Partien" />
                 <SidebarLink icon={Sparkles} label="Taktiktraining" />
-                <SidebarLink icon={Activity} label="Analysen" onClick={() => setAnalysisOpen(true)} />
+                <SidebarLink icon={Activity} label="Analysen" href="/analysen" />
               </div>
             </div>
             <div>
@@ -738,117 +690,6 @@ export default function ChessVerseApp() {
           </div>
         </aside>
       </div>
-
-      <Dialog open={analysisOpen} onOpenChange={setAnalysisOpen}>
-        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto p-5 sm:p-7">
-          <div className="mb-5">
-            <DialogTitle className="text-xl font-bold tracking-tight">Partieanalyse</DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-stone-500">Spiele Züge nach und verfolge die Partie in deutscher Schachnotation.</DialogDescription>
-          </div>
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setAnalysisFlipped((current) => !current)}>
-              <RotateCw size={15} /> Brett drehen
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const previous = new Chess(analysisGame.fen());
-                previous.undo();
-                setAnalysisGame(previous);
-                setAnalysisSelected(null);
-              }}
-              disabled={!analysisHistory.length}
-            >
-              <ArrowLeftRight size={15} /> Zug zurück
-            </Button>
-            <Button
-              size="sm"
-              variant="subtle"
-              onClick={() => {
-                setAnalysisGame(new Chess());
-                setAnalysisSelected(null);
-              }}
-            >
-              <ArrowDown size={15} className="rotate-180" /> Neu starten
-            </Button>
-            <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-3 text-xs text-stone-500 sm:max-w-[260px]">
-              <span className="shrink-0">Brettgröße</span>
-              <input
-                type="range"
-                min="360"
-                max="560"
-                step="20"
-                value={analysisBoardSize}
-                onChange={(event) => setAnalysisBoardSize(Number(event.target.value))}
-                aria-label="Brettgröße"
-                className="min-w-0 flex-1 accent-orange-600"
-              />
-              <span className="w-10 text-right">{analysisBoardSize}px</span>
-            </label>
-          </div>
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.8fr)]">
-            <div className="min-w-0">
-              <div
-                className="mx-auto overflow-hidden rounded-md border border-stone-200"
-                style={{ width: `${analysisBoardSize}px`, maxWidth: "100%" }}
-              >
-                <div className="chess-board-grid">
-                  {Array.from({ length: 64 }, (_, index) => {
-                    const displayRow = Math.floor(index / 8);
-                    const displayColumn = index % 8;
-                    const rowIndex = analysisFlipped ? 7 - displayRow : displayRow;
-                    const columnIndex = analysisFlipped ? 7 - displayColumn : displayColumn;
-                    const square = `${"abcdefgh"[columnIndex]}${8 - rowIndex}` as Square;
-                    const piece = analysisBoard[rowIndex][columnIndex];
-                    const isLight = (rowIndex + columnIndex) % 2 === 0;
-                    const isSelected = analysisSelected === square;
-                    const isLast = analysisLastMove?.from === square || analysisLastMove?.to === square;
-                    const isLegal = analysisLegalTargets.includes(square);
-                    return (
-                      <button
-                        key={square}
-                        onClick={() => chooseAnalysisSquare(square)}
-                        aria-label={square}
-                        className={`board-square ${isLight ? "light" : "dark"}${isSelected ? " selected" : ""}${isLast ? isLight ? " last-light" : " last-dark" : ""}${analysisGame.isCheck() && piece?.type === "k" && piece.color === analysisGame.turn() ? " checked" : ""}`}
-                      >
-                        {displayColumn === 0 && <span className="board-coord rank">{8 - rowIndex}</span>}
-                        {displayRow === 7 && <span className="board-coord file">{"abcdefgh"[columnIndex]}</span>}
-                        {piece && <ChessPiece type={piece.type} color={piece.color} />}
-                        {isLegal && <span className={`legal-dot${piece ? " capture" : ""}`} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <p className="mt-2 text-center text-xs text-stone-500">
-                {analysisGame.isGameOver()
-                  ? analysisGame.isCheckmate() ? "Schachmatt" : "Remis"
-                  : analysisGame.turn() === "w" ? "Weiß am Zug" : "Schwarz am Zug"}
-              </p>
-            </div>
-            <section className="min-w-0">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold">Deutsche Zugnotation</h2>
-                <span className="text-[10px] text-stone-400">K · D · T · L · S</span>
-              </div>
-              <div className="max-h-[520px] min-h-24 overflow-y-auto rounded-lg border border-stone-100 bg-stone-50 p-2">
-                {analysisMovePairs.length ? (
-                  <div className="space-y-1">
-                    {analysisMovePairs.map((pair) => (
-                      <div key={pair.number} className="grid grid-cols-[34px_1fr_1fr] rounded px-2 py-1.5 text-sm text-stone-700">
-                        <span className="text-xs text-stone-400">{pair.number}.</span>
-                        <span>{pair.white}</span>
-                        <span>{pair.black}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : <p className="p-2 text-xs text-stone-400">Die Züge erscheinen hier.</p>}
-              </div>
-            </section>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
