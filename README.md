@@ -37,6 +37,13 @@ npm ci
 npm run dev
 ```
 
+Der Lichess Opening Explorer wird über das Backend geladen. Erstelle bei Lichess einen API-Token ohne Berechtigungen und setze ihn als `LICHESS_API_TOKEN`, bevor du den Stack startest. Der Token bleibt dadurch auf dem Server und wird nicht an den Browser ausgeliefert.
+
+```powershell
+$env:LICHESS_API_TOKEN = "DEIN_LICHESS_API_TOKEN"
+docker compose up --build
+```
+
 Kompletter Stack mit PostgreSQL, Spring Boot und Stockfish:
 
 ```bash

@@ -22,6 +22,9 @@ security:
 stockfish:
   executable: ${STOCKFISH_EXECUTABLE:stockfish}
 
+lichess:
+  api-token: ${LICHESS_API_TOKEN:}
+
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}

@@ -13,12 +13,33 @@ type SavedAnalysisResponse = {
   updatedAt: string | null;
 };
 
+type OpeningExplorerMove = {
+  uci: string;
+  san: string;
+  averageRating: number;
+  white: number;
+  draws: number;
+  black: number;
+};
+
+type OpeningExplorerResponse = {
+  white: number;
+  draws: number;
+  black: number;
+  opening?: { eco: string; name: string };
+  moves: OpeningExplorerMove[];
+};
+
 const germanPieceLetters: Record<string, string> = { K: "K", Q: "D", R: "T", B: "L", N: "S" };
 
 function toGermanNotation(san: string) {
   return san
     .replace(/^([KQRBN])/, (_match, piece: string) => germanPieceLetters[piece])
     .replace(/=([QRBN])/g, (_match, piece: string) => `=${germanPieceLetters[piece]}`);
+}
+
+function formatExplorerPercent(value: number, total: number) {
+  return total ? `${Math.round((value / total) * 100)}%` : "0%";
 }
 
 function copyGameWithHistory(source: Chess) {
@@ -38,6 +59,8 @@ export default function AnalysisBoard() {
   const boardResizeStart = useRef<{ pointerId: number; clientX: number; size: number } | null>(null);
   const [analysisReady, setAnalysisReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState(API_BASE_URL ? "Analyse wird geladen …" : "");
+  const [explorerData, setExplorerData] = useState<OpeningExplorerResponse | null>(null);
+  const [explorerStatus, setExplorerStatus] = useState<"loading" | "ready" | "error" | "offline">("loading");
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -83,6 +106,7 @@ export default function AnalysisBoard() {
     }
     return currentPosition;
   }, [game, plyCursor]);
+  const positionFen = position.fen();
   const board = position.board();
   const lastMove = position.history({ verbose: true }).at(-1);
   const legalTargets = useMemo(
@@ -100,6 +124,42 @@ export default function AnalysisBoard() {
       blackPly: blackMove ? index * 2 + 2 : null,
     };
   });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setExplorerData(null);
+
+    if (!API_BASE_URL) {
+      setExplorerStatus("offline");
+      return () => controller.abort();
+    }
+
+    setExplorerStatus("loading");
+    const timeout = window.setTimeout(() => {
+      apiFetch(`/games/opening-explorer?fen=${encodeURIComponent(positionFen)}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Lichess-Daten konnten nicht geladen werden.");
+          const data: OpeningExplorerResponse = await response.json();
+          if (active) {
+            setExplorerData(data);
+            setExplorerStatus("ready");
+          }
+        })
+        .catch(() => {
+          if (active && !controller.signal.aborted) setExplorerStatus("error");
+        });
+    }, 300);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [positionFen]);
 
   useEffect(() => {
     setSelected(null);
@@ -154,10 +214,10 @@ export default function AnalysisBoard() {
     else setSelected(null);
   }
 
-  function movePiece(from: Square, to: Square) {
+  function movePiece(from: Square, to: Square, promotion: "q" | "r" | "b" | "n" = "q") {
     if (!position.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
     const next = copyGameWithHistory(position);
-    next.move({ from, to, promotion: "q" });
+    next.move({ from, to, promotion });
     setGame(next);
     setPlyCursor(next.history().length);
     setSelected(null);
@@ -183,6 +243,11 @@ export default function AnalysisBoard() {
     const rawFrom = event.dataTransfer.getData("text/plain");
     if (/^[a-h][1-8]$/.test(rawFrom)) movePiece(rawFrom as Square, square);
     setSelected(null);
+  }
+
+  function playExplorerMove(move: OpeningExplorerMove) {
+    const promotion = move.uci[4] as "q" | "r" | "b" | "n" | undefined;
+    movePiece(move.uci.slice(0, 2) as Square, move.uci.slice(2, 4) as Square, promotion ?? "q");
   }
 
   function resetAnalysis() {
@@ -356,6 +421,44 @@ export default function AnalysisBoard() {
                   </div>
                 ) : <p className="p-2 text-xs text-stone-400">Die Züge erscheinen hier.</p>}
               </div>
+              <section className="mt-4 border-t border-stone-100 pt-4" aria-labelledby="opening-explorer-title">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h2 id="opening-explorer-title" className="text-[13px] font-bold">Lichess Opening Explorer</h2>
+                  {explorerData?.opening && <span className="text-[10px] text-stone-500">{explorerData.opening.eco} · {explorerData.opening.name}</span>}
+                </div>
+                {explorerStatus === "offline" && <p className="text-xs leading-5 text-stone-500">Verbinde das Backend und hinterlege dort einen Lichess-API-Token, um die Zugstatistik zu laden.</p>}
+                {explorerStatus === "loading" && <p role="status" className="text-xs text-stone-500">Lichess-Partien werden geladen …</p>}
+                {explorerStatus === "error" && <p role="status" className="text-xs leading-5 text-stone-500">Lichess-Daten sind gerade nicht verfügbar. Prüfe die Backend-Verbindung und den API-Token.</p>}
+                {explorerStatus === "ready" && explorerData && (
+                  <>
+                    <p className="mb-2 text-[10px] text-stone-500">
+                      {new Intl.NumberFormat("de-DE").format(explorerData.white + explorerData.draws + explorerData.black)} Partien · Weiß {formatExplorerPercent(explorerData.white, explorerData.white + explorerData.draws + explorerData.black)} · Remis {formatExplorerPercent(explorerData.draws, explorerData.white + explorerData.draws + explorerData.black)} · Schwarz {formatExplorerPercent(explorerData.black, explorerData.white + explorerData.draws + explorerData.black)}
+                    </p>
+                    {explorerData.moves.length ? (
+                      <div className="space-y-1">
+                        {explorerData.moves.slice(0, 8).map((move) => {
+                          const total = move.white + move.draws + move.black;
+                          return (
+                            <button
+                              key={move.uci}
+                              type="button"
+                              onClick={() => playExplorerMove(move)}
+                              className="grid w-full grid-cols-[36px_1fr_auto] items-center gap-x-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-stone-100"
+                              aria-label={`Zug ${toGermanNotation(move.san)} spielen, ${new Intl.NumberFormat("de-DE").format(total)} Partien`}
+                            >
+                              <strong className="text-orange-700">{toGermanNotation(move.san)}</strong>
+                              <span className="truncate text-[10px] text-stone-500">
+                                W {formatExplorerPercent(move.white, total)} · R {formatExplorerPercent(move.draws, total)} · S {formatExplorerPercent(move.black, total)}
+                              </span>
+                              <span className="text-[10px] text-stone-400">{new Intl.NumberFormat("de-DE").format(total)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : <p className="text-xs text-stone-500">Für diese Stellung wurden keine Partien gefunden.</p>}
+                  </>
+                )}
+              </section>
             </section>
           </div>
         </section>

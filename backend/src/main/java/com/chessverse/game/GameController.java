@@ -1,5 +1,6 @@
 package com.chessverse.game;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.chessverse.user.AppUser;
 import com.chessverse.user.UserRepository;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,17 +26,20 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/games")
 public class GameController {
     private final StockfishService stockfish;
+    private final LichessOpeningExplorerService openingExplorer;
     private final PlayedGameRepository playedGames;
     private final SavedAnalysisRepository savedAnalyses;
     private final UserRepository users;
 
     public GameController(
         StockfishService stockfish,
+        LichessOpeningExplorerService openingExplorer,
         PlayedGameRepository playedGames,
         SavedAnalysisRepository savedAnalyses,
         UserRepository users
     ) {
         this.stockfish = stockfish;
+        this.openingExplorer = openingExplorer;
         this.playedGames = playedGames;
         this.savedAnalyses = savedAnalyses;
         this.users = users;
@@ -47,6 +52,11 @@ public class GameController {
         } catch (IllegalStateException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Schach-Engine gerade nicht verfügbar.");
         }
+    }
+
+    @GetMapping("/opening-explorer")
+    public JsonNode openingExplorer(@RequestParam String fen) {
+        return openingExplorer.getMoves(fen);
     }
 
     @GetMapping("/me")
