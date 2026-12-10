@@ -82,6 +82,7 @@ export default function ChessVerseApp() {
   const [posts, setPosts] = useState(initialPosts);
   const [draft, setDraft] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [notice, setNotice] = useState("");
   const [username, setUsername] = useState("");
   const [accountUsername, setAccountUsername] = useState("");
@@ -99,6 +100,7 @@ export default function ChessVerseApp() {
   const [darkMode, setDarkMode] = useState(false);
   const [volume, setVolume] = useState(35);
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>("classic");
+  const [boardColorsOpen, setBoardColorsOpen] = useState(true);
   const [chessSectionOpen, setChessSectionOpen] = useState(true);
   const [clubsSectionOpen, setClubsSectionOpen] = useState(true);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -397,7 +399,9 @@ export default function ChessVerseApp() {
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!API_BASE_URL) {
-      setNotice("Anmeldung benötigt ein konfiguriertes Backend. Die Demo bleibt ohne Konto spielbar.");
+      setNotice(authMode === "register"
+        ? "Die Registrierung benötigt ein konfiguriertes Backend."
+        : "Anmeldung benötigt ein konfiguriertes Backend. Die Demo bleibt ohne Konto spielbar.");
       return;
     }
     setBusy(true);
@@ -406,15 +410,16 @@ export default function ChessVerseApp() {
     const payload = {
       username: String(formData.get("username") ?? "").trim(),
       password: String(formData.get("password") ?? ""),
+      ...(authMode === "register" ? { email: String(formData.get("email") ?? "").trim() } : {}),
     };
     try {
-      const response = await apiFetch("/auth/login", {
+      const response = await apiFetch(authMode === "register" ? "/auth/register" : "/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || data.error || "Anmeldung nicht möglich.");
+      if (!response.ok) throw new Error(data.message || data.error || data.detail || "Anmeldung nicht möglich.");
       if (typeof data.token !== "string") throw new Error("Der Server hat kein Sitzungstoken zurückgegeben.");
       window.sessionStorage.setItem("chessverse-token", data.token);
       setUsername(data.displayName || data.username);
@@ -770,20 +775,38 @@ export default function ChessVerseApp() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={authOpen} onOpenChange={setAuthOpen}>
+      <Dialog open={authOpen} onOpenChange={(open) => {
+        setAuthOpen(open);
+        if (!open) {
+          setAuthMode("login");
+          setNotice("");
+        }
+      }}>
         <DialogContent>
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Crown size={22} /></div>
-          <DialogTitle className="text-xl font-bold tracking-tight">Schön, dich wiederzusehen.</DialogTitle>
-          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">Melde dich an und mach dort weiter, wo du aufgehört hast.</DialogDescription>
-          <form onSubmit={submitAuth} className="space-y-3">
-            <label className="block text-xs font-semibold text-stone-600">Benutzername<input name="username" required minLength={3} defaultValue="admin" className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Benutzername" /></label>
-            <label className="block text-xs font-semibold text-stone-600">Passwort<input type="password" name="password" required minLength={1} className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Passwort eingeben" /></label>
+          <DialogTitle className="text-xl font-bold tracking-tight">{authMode === "register" ? "Konto erstellen" : "Schön, dich wiederzusehen."}</DialogTitle>
+          <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">{authMode === "register" ? "Registriere dich für dein ChessVerse-Konto." : "Melde dich an und mach dort weiter, wo du aufgehört hast."}</DialogDescription>
+          <form key={authMode} onSubmit={submitAuth} className="space-y-3">
+            <label className="block text-xs font-semibold text-stone-600">Benutzername<input name="username" required minLength={3} maxLength={30} defaultValue={authMode === "login" ? "admin" : ""} autoComplete="username" className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Benutzername" /></label>
+            {authMode === "register" && <label className="block text-xs font-semibold text-stone-600">E-Mail<input type="email" name="email" required maxLength={254} autoComplete="email" className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="name@beispiel.de" /></label>}
+            <label className="block text-xs font-semibold text-stone-600">Passwort<input type="password" name="password" required minLength={authMode === "register" ? 8 : 1} maxLength={32} autoComplete={authMode === "register" ? "new-password" : "current-password"} className="mt-1.5 h-10 w-full rounded-lg border border-stone-200 px-3 text-sm font-normal outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder={authMode === "register" ? "Mindestens 8 Zeichen" : "Passwort eingeben"} /></label>
             {notice && <p role="alert" className="text-xs text-rose-600">{notice}</p>}
-            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Einen Moment …" : "Anmelden"}</Button>
+            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Einen Moment …" : authMode === "register" ? "Registrieren" : "Anmelden"}</Button>
           </form>
+          <p className="mt-4 text-center text-xs text-stone-500">
+            {authMode === "register" ? "Schon ein Konto?" : "Noch kein Konto?"}{" "}
+            <button
+              type="button"
+              onClick={() => { setAuthMode((mode) => mode === "login" ? "register" : "login"); setNotice(""); }}
+              className="font-semibold text-orange-700 hover:text-orange-800"
+            >
+              {authMode === "register" ? "Hier anmelden" : "Hier registrieren"}
+            </button>
+          </p>
           <p className="mt-4 flex items-center justify-center gap-1 text-[10px] text-stone-400"><ShieldCheck size={12} /> Deine Daten bleiben geschützt.</p>
         </DialogContent>
       </Dialog>
+
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Settings size={21} /></div>
@@ -807,9 +830,20 @@ export default function ChessVerseApp() {
                 {darkMode ? "Dark" : "Hell"}
               </button>
             </div>
-            <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Brettfarben</legend>
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Brettfarben">
+            <div>
+              <button
+                type="button"
+                aria-expanded={boardColorsOpen}
+                aria-controls="board-color-options"
+                onClick={() => setBoardColorsOpen((open) => !open)}
+                className="mb-2 flex w-full items-center justify-between text-left text-sm font-semibold"
+              >
+                Brettfarben
+                <ChevronDown size={15} className={`text-stone-500 transition-transform ${boardColorsOpen ? "" : "-rotate-90"}`} />
+              </button>
+              <fieldset id="board-color-options" hidden={!boardColorsOpen}>
+                <legend className="sr-only">Brettfarben auswählen</legend>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Brettfarben">
                 {boardThemes.map((theme) => (
                   <label
                     key={theme.id}
@@ -832,8 +866,9 @@ export default function ChessVerseApp() {
                     <span className="truncate">{theme.label}</span>
                   </label>
                 ))}
-              </div>
-            </fieldset>
+                </div>
+              </fieldset>
+            </div>
             <label className="block">
               <span className="flex items-center justify-between text-sm font-semibold">
                 <span className="flex items-center gap-2"><Volume2 size={16} /> Zuglautstärke</span>

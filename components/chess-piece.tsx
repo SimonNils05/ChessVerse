@@ -36,14 +36,16 @@ export default function ChessPiece({ type, color }: ChessPieceProps) {
         <path d="M32 75h36l7 9H25l7-9Z" {...common} />
       </>}
       {type === "n" && <>
-        <path d="M26 79c4-13 7-25 16-35l-8-10 4-17 13 12 11-2 12 12-4 23 10 17H26Z" {...common} />
-        <path d="m38 34 8 5-7 5M63 40l-7 3" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="61" cy="32" r="2.5" fill={accent} />
+        <path d="M24 80c4-14 9-25 20-34l-7-10 4-16 13-4 10 10 10 1 8 10-3 13-9 9 8 13 5 8H24Z" {...common} />
+        <path d="m39 34 9 4-6 7 9 5-8 8M55 32l8 6 8 1 5 6-7 4" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="67" cy="38" r="2.4" fill={accent} />
+        <path d="m73 46 7 1" fill="none" stroke={accent} strokeWidth="2.5" strokeLinecap="round" />
         <path d="M24 80h54l4 7H20l4-7Z" {...common} />
       </>}
       {type === "b" && <>
-        <path d="M50 14c-11 0-19 9-19 20 0 8 5 14 12 18-6 8-11 16-16 24h46c-5-8-10-16-16-24 7-4 12-10 12-18 0-11-8-20-19-20Z" {...common} />
-        <path d="m43 24 14 19" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
+        <path d="m50 10-13 10 3 9c-5 4-8 9-8 16 0 8 5 14 13 18-8 8-15 17-21 25h52c-6-8-13-17-21-25 8-4 13-10 13-18 0-7-3-12-8-16l3-9-13-10Z" {...common} />
+        <path d="m43 22 14 24M34 65h32" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="50" cy="17" r="2.2" fill={accent} />
         <path d="M30 77h40l7 8H23l7-8Z" {...common} />
       </>}
       {type === "q" && <>
