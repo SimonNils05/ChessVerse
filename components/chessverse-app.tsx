@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { API_BASE_URL, apiFetch } from "@/components/api";
 import ChessPiece from "@/components/chess-piece";
+import { playChessMoveSound } from "@/components/move-sound";
 import packageJson from "../package.json";
 
 type FeedPost = {
@@ -93,8 +94,9 @@ export default function ChessVerseApp() {
   const [profileNotice, setProfileNotice] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [volume, setVolume] = useState(35);
+  const [chessSectionOpen, setChessSectionOpen] = useState(true);
+  const [clubsSectionOpen, setClubsSectionOpen] = useState(true);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
-  const audioContext = useRef<AudioContext | null>(null);
   const gameSequence = useRef(0);
   const savedGameSequence = useRef<number | null>(null);
 
@@ -284,20 +286,7 @@ export default function ChessVerseApp() {
   }
 
   function playMoveSound() {
-    if (volume === 0) return;
-    const context = audioContext.current ?? new window.AudioContext();
-    audioContext.current = context;
-    if (context.state === "suspended") void context.resume();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = 520;
-    gain.gain.setValueAtTime((volume / 100) * 0.12, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.09);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.09);
+    playChessMoveSound(volume);
   }
 
   function resetGame() {
@@ -496,16 +485,34 @@ export default function ChessVerseApp() {
               <SidebarLink icon={UserRound} label="Profil" onClick={() => setProfileOpen(true)} />
             </div>
             <div>
-              <div className="mb-2 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[.13em] text-stone-400">Dein Schach <ChevronDown size={13} /></div>
-              <div className="space-y-1">
+              <button
+                type="button"
+                aria-expanded={chessSectionOpen}
+                aria-controls="sidebar-chess-links"
+                onClick={() => setChessSectionOpen((open) => !open)}
+                className="mb-2 flex w-full items-center justify-between px-3 text-left text-[10px] font-bold uppercase tracking-[.13em] text-stone-400"
+              >
+                Dein Schach
+                <ChevronDown size={13} className={`transition-transform ${chessSectionOpen ? "" : "-rotate-90"}`} />
+              </button>
+              {chessSectionOpen && <div id="sidebar-chess-links" className="space-y-1">
                 <SidebarLink icon={Swords} label="Partien" />
                 <SidebarLink icon={Sparkles} label="Taktiktraining" />
                 <SidebarLink icon={Activity} label="Analysen" href="/analysen" />
-              </div>
+              </div>}
             </div>
             <div>
-              <div className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.13em] text-stone-400">Deine Clubs</div>
-              <p className="px-3 py-2 text-xs leading-5 text-stone-500">Noch in keinem Club? Tritt einem bei!</p>
+              <button
+                type="button"
+                aria-expanded={clubsSectionOpen}
+                aria-controls="sidebar-clubs-content"
+                onClick={() => setClubsSectionOpen((open) => !open)}
+                className="mb-2 flex w-full items-center justify-between px-3 text-left text-[10px] font-bold uppercase tracking-[.13em] text-stone-400"
+              >
+                Deine Clubs
+                <ChevronDown size={13} className={`transition-transform ${clubsSectionOpen ? "" : "-rotate-90"}`} />
+              </button>
+              {clubsSectionOpen && <p id="sidebar-clubs-content" className="px-3 py-2 text-xs leading-5 text-stone-500">Noch in keinem Club? Tritt einem bei!</p>}
             </div>
             <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">

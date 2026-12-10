@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, apiFetch } from "@/components/api";
 import ChessPiece from "@/components/chess-piece";
+import { playChessMoveSound, readSavedMoveVolume } from "@/components/move-sound";
 
 type SavedAnalysisResponse = {
   pgn: string;
@@ -218,6 +219,7 @@ export default function AnalysisBoard() {
     if (!position.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
     const next = copyGameWithHistory(position);
     next.move({ from, to, promotion });
+    playChessMoveSound(readSavedMoveVolume());
     setGame(next);
     setPlyCursor(next.history().length);
     setSelected(null);
