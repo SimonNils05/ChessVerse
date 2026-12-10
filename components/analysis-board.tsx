@@ -6,8 +6,10 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, apiFetch } from "@/components/api";
+import { getSavedBoardTheme } from "./board-themes";
 import ChessPiece from "@/components/chess-piece";
 import { playChessMoveSound, readSavedMoveVolume } from "@/components/move-sound";
+import PromotionDialog, { type PromotionPiece } from "./promotion-dialog";
 
 type SavedAnalysisResponse = {
   pgn: string;
@@ -55,6 +57,7 @@ export default function AnalysisBoard() {
   const [game, setGame] = useState(() => new Chess());
   const [plyCursor, setPlyCursor] = useState(0);
   const [selected, setSelected] = useState<Square | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square; color: "w" | "b" } | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [boardSize, setBoardSize] = useState(460);
   const boardResizeStart = useRef<{ pointerId: number; clientX: number; size: number } | null>(null);
@@ -66,6 +69,7 @@ export default function AnalysisBoard() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = window.localStorage.getItem("chessverse-theme") === "dark" ? "dark" : "light";
+    document.documentElement.dataset.boardTheme = getSavedBoardTheme();
   }, []);
 
   useEffect(() => {
@@ -215,14 +219,31 @@ export default function AnalysisBoard() {
     else setSelected(null);
   }
 
-  function movePiece(from: Square, to: Square, promotion: "q" | "r" | "b" | "n" = "q") {
-    if (!position.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
+  function movePiece(from: Square, to: Square, promotion?: PromotionPiece) {
+    const legalMove = position.moves({ square: from, verbose: true })
+      .find((move) => move.to === to && (!promotion || move.promotion === promotion));
+    if (!legalMove) return;
+    const movingPiece = position.get(from);
+    const reachesPromotionRank = movingPiece?.type === "p"
+      && (movingPiece.color === "w" ? to[1] === "8" : to[1] === "1");
+    if (reachesPromotionRank && !promotion) {
+      setPendingPromotion({ from, to, color: movingPiece.color });
+      setSelected(null);
+      return;
+    }
     const next = copyGameWithHistory(position);
-    next.move({ from, to, promotion });
+    next.move({ from, to, promotion: promotion ?? "q" });
     playChessMoveSound(readSavedMoveVolume());
     setGame(next);
     setPlyCursor(next.history().length);
     setSelected(null);
+  }
+
+  function completePromotion(promotion: PromotionPiece) {
+    if (!pendingPromotion) return;
+    const { from, to } = pendingPromotion;
+    setPendingPromotion(null);
+    movePiece(from, to, promotion);
   }
 
   function startPieceDrag(event: DragEvent<HTMLButtonElement>, square: Square) {
@@ -249,13 +270,14 @@ export default function AnalysisBoard() {
 
   function playExplorerMove(move: OpeningExplorerMove) {
     const promotion = move.uci[4] as "q" | "r" | "b" | "n" | undefined;
-    movePiece(move.uci.slice(0, 2) as Square, move.uci.slice(2, 4) as Square, promotion ?? "q");
+    movePiece(move.uci.slice(0, 2) as Square, move.uci.slice(2, 4) as Square, promotion);
   }
 
   function resetAnalysis() {
     setGame(new Chess());
     setPlyCursor(0);
     setSelected(null);
+    setPendingPromotion(null);
   }
 
   function startBoardResize(event: React.PointerEvent<HTMLButtonElement>) {
@@ -276,6 +298,12 @@ export default function AnalysisBoard() {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
+      <PromotionDialog
+        open={pendingPromotion !== null}
+        color={pendingPromotion?.color ?? "w"}
+        onOpenChange={(open: boolean) => { if (!open) setPendingPromotion(null); }}
+        onSelect={completePromotion}
+      />
       <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-7">
           <Link href="/" className="flex items-center gap-2.5 text-[19px] font-extrabold tracking-tight text-ink">

@@ -54,9 +54,11 @@ export default function ChessPiece({ type, color }: ChessPieceProps) {
         <path d="M30 73h40l7 11H23l7-11Z" {...common} />
       </>}
       {type === "k" && <>
-        <path d="M44 12h12v10h10v12H56v8c3 10 11 18 18 29H26c7-11 15-19 18-29v-8H32V22h12V12Z" {...common} />
-        <path d="M50 15v18M41 24h18" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
-        <path d="M29 73h42l7 11H22l7-11Z" {...common} />
+        <path d="M47 8h6v10h9v6h-9v10h-6V24h-9v-6h9V8Z" {...common} />
+        <path d="M39 34c0 13-5 23-15 36l-5 7h62l-5-7c-10-13-15-23-15-36-6 4-16 4-22 0Z" {...common} />
+        <path d="M40 40c6 4 14 4 20 0M33 70h34" fill="none" stroke={accent} strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M28 76h44l6 8H22l6-8Z" {...common} />
+        <path d="M23 85h54l4 7H19l4-7Z" {...common} />
       </>}
     </svg>
   );

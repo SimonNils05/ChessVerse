@@ -2,7 +2,7 @@
 
 Eine Community-orientierte Schach-Webanwendung mit Next.js, TypeScript, Tailwind CSS, shadcn/ui-Komponenten, Spring Boot, PostgreSQL und Stockfish.
 
-Aktuelle App-Version: **1.0.1**.
+Aktuelle App-Version: **1.0.2**.
 
 ## GitHub Pages
 

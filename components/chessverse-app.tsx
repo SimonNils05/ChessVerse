@@ -13,8 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { API_BASE_URL, apiFetch } from "@/components/api";
+import { boardThemes, getSavedBoardTheme, type BoardThemeId } from "./board-themes";
 import ChessPiece from "@/components/chess-piece";
 import { playChessMoveSound } from "@/components/move-sound";
+import PromotionDialog, { type PromotionPiece } from "./promotion-dialog";
 import packageJson from "../package.json";
 
 type FeedPost = {
@@ -76,6 +78,7 @@ function SidebarLink({ icon: Icon, label, active = false, badge, onClick, href }
 export default function ChessVerseApp() {
   const [game, setGame] = useState(() => new Chess());
   const [selected, setSelected] = useState<Square | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square; color: "w" | "b" } | null>(null);
   const [posts, setPosts] = useState(initialPosts);
   const [draft, setDraft] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
@@ -89,11 +92,13 @@ export default function ChessVerseApp() {
   const [following, setFollowing] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [playedGames, setPlayedGames] = useState<PlayedGame[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [volume, setVolume] = useState(35);
+  const [boardTheme, setBoardTheme] = useState<BoardThemeId>("classic");
   const [chessSectionOpen, setChessSectionOpen] = useState(true);
   const [clubsSectionOpen, setClubsSectionOpen] = useState(true);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -104,6 +109,7 @@ export default function ChessVerseApp() {
     const savedTheme = window.localStorage.getItem("chessverse-theme");
     const savedVolume = window.localStorage.getItem("chessverse-volume");
     setDarkMode(savedTheme === "dark");
+    setBoardTheme(getSavedBoardTheme());
     if (savedVolume !== null) {
       const parsedVolume = Number(savedVolume);
       if (Number.isFinite(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 100) setVolume(parsedVolume);
@@ -114,9 +120,11 @@ export default function ChessVerseApp() {
   useEffect(() => {
     if (!preferencesLoaded) return;
     document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    document.documentElement.dataset.boardTheme = boardTheme;
     window.localStorage.setItem("chessverse-theme", darkMode ? "dark" : "light");
     window.localStorage.setItem("chessverse-volume", String(volume));
-  }, [darkMode, preferencesLoaded, volume]);
+    window.localStorage.setItem("chessverse-board-theme", boardTheme);
+  }, [boardTheme, darkMode, preferencesLoaded, volume]);
 
   useEffect(() => {
     if (!API_BASE_URL) return;
@@ -227,14 +235,32 @@ export default function ChessVerseApp() {
     else setSelected(null);
   }
 
-  function movePiece(from: Square, to: Square) {
-    if (isFinished || engineThinking || !game.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
+  function movePiece(from: Square, to: Square, promotion?: PromotionPiece) {
+    if (isFinished || engineThinking) return;
+    const legalMove = game.moves({ square: from, verbose: true })
+      .find((move) => move.to === to && (!promotion || move.promotion === promotion));
+    if (!legalMove) return;
+    const movingPiece = game.get(from);
+    const reachesPromotionRank = movingPiece?.type === "p"
+      && (movingPiece.color === "w" ? to[1] === "8" : to[1] === "1");
+    if (reachesPromotionRank && !promotion) {
+      setPendingPromotion({ from, to, color: movingPiece.color });
+      setSelected(null);
+      return;
+    }
     const next = new Chess(game.fen());
-    next.move({ from, to, promotion: "q" });
+    next.move({ from, to, promotion: promotion ?? "q" });
     setGame(next);
     setSelected(null);
     playMoveSound();
     void saveCompletedGame(next);
+  }
+
+  function completePromotion(promotion: PromotionPiece) {
+    if (!pendingPromotion) return;
+    const { from, to } = pendingPromotion;
+    setPendingPromotion(null);
+    movePiece(from, to, promotion);
   }
 
   function startPieceDrag(event: DragEvent<HTMLButtonElement>, square: Square) {
@@ -293,6 +319,7 @@ export default function ChessVerseApp() {
     gameSequence.current += 1;
     setGame(new Chess());
     setSelected(null);
+    setPendingPromotion(null);
     setEngineThinking(false);
   }
 
@@ -462,7 +489,7 @@ export default function ChessVerseApp() {
             <Search size={16} /><span>Spieler, Clubs und Beiträge suchen</span><kbd className="ml-auto rounded border border-stone-200 bg-white px-1.5 py-0.5 text-[10px]">⌘ K</kbd>
           </div>
           <div className="flex items-center gap-2.5">
-            <Button variant="ghost" size="icon" className="relative hidden sm:inline-flex" aria-label="Benachrichtigungen"><Bell size={18} /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-orange-500 ring-2 ring-white" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setNotificationsOpen(true)} aria-label="Benachrichtigungen öffnen" aria-haspopup="dialog"><Bell size={18} /></Button>
             <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen"><Settings size={18} /></Button>
             <Button variant="ghost" size="icon" onClick={() => setProfileOpen(true)} aria-label="Mein Profil"><UserRound size={18} /></Button>
             {username ? (
@@ -495,11 +522,11 @@ export default function ChessVerseApp() {
                 Dein Schach
                 <ChevronDown size={13} className={`transition-transform ${chessSectionOpen ? "" : "-rotate-90"}`} />
               </button>
-              {chessSectionOpen && <div id="sidebar-chess-links" className="space-y-1">
+              <div id="sidebar-chess-links" className="space-y-1" hidden={!chessSectionOpen}>
                 <SidebarLink icon={Swords} label="Partien" />
                 <SidebarLink icon={Sparkles} label="Taktiktraining" />
                 <SidebarLink icon={Activity} label="Analysen" href="/analysen" />
-              </div>}
+              </div>
             </div>
             <div>
               <button
@@ -512,7 +539,7 @@ export default function ChessVerseApp() {
                 Deine Clubs
                 <ChevronDown size={13} className={`transition-transform ${clubsSectionOpen ? "" : "-rotate-90"}`} />
               </button>
-              {clubsSectionOpen && <p id="sidebar-clubs-content" className="px-3 py-2 text-xs leading-5 text-stone-500">Noch in keinem Club? Tritt einem bei!</p>}
+              <p id="sidebar-clubs-content" hidden={!clubsSectionOpen} className="px-3 py-2 text-xs leading-5 text-stone-500">Noch in keinem Club? Tritt einem bei!</p>
             </div>
             <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">
@@ -670,6 +697,31 @@ export default function ChessVerseApp() {
         </aside>
       </div>
 
+      <PromotionDialog
+        open={pendingPromotion !== null}
+        color={pendingPromotion?.color ?? "w"}
+        onOpenChange={(open: boolean) => { if (!open) setPendingPromotion(null); }}
+        onSelect={completePromotion}
+      />
+
+      <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+        <DialogContent className="max-w-md overflow-hidden p-0">
+          <div className="border-b border-stone-100 px-5 py-4 pr-12">
+            <DialogTitle className="text-base font-bold">Benachrichtigungen</DialogTitle>
+            <DialogDescription className="mt-1 text-xs text-stone-500">Neuigkeiten rund um dein ChessVerse-Konto.</DialogDescription>
+          </div>
+          <div className="grid min-h-56 place-items-center px-6 py-10 text-center">
+            <div>
+              <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-orange-50 text-orange-700">
+                <Bell size={21} />
+              </span>
+              <p className="text-sm font-semibold">Alles auf dem neuesten Stand</p>
+              <p className="mt-1.5 max-w-xs text-xs leading-5 text-stone-500">Neue Benachrichtigungen erscheinen hier.</p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><UserRound size={21} /></div>
@@ -733,7 +785,7 @@ export default function ChessVerseApp() {
         </DialogContent>
       </Dialog>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-orange-100 text-orange-700"><Settings size={21} /></div>
           <DialogTitle className="text-xl font-bold tracking-tight">Einstellungen</DialogTitle>
           <DialogDescription className="mb-5 mt-1 text-sm text-stone-500">Passe ChessVerse an dich an.</DialogDescription>
@@ -755,6 +807,33 @@ export default function ChessVerseApp() {
                 {darkMode ? "Dark" : "Hell"}
               </button>
             </div>
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">Brettfarben</legend>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Brettfarben">
+                {boardThemes.map((theme) => (
+                  <label
+                    key={theme.id}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition focus-within:ring-2 focus-within:ring-orange-400 ${boardTheme === theme.id ? "border-orange-300 bg-orange-50 text-orange-800" : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="board-theme"
+                      value={theme.id}
+                      checked={boardTheme === theme.id}
+                      onChange={() => setBoardTheme(theme.id)}
+                      className="sr-only"
+                    />
+                    <span className="grid h-8 w-8 shrink-0 grid-cols-2 overflow-hidden rounded border border-black/10" aria-hidden="true">
+                      <span style={{ backgroundColor: theme.light }} />
+                      <span style={{ backgroundColor: theme.dark }} />
+                      <span style={{ backgroundColor: theme.dark }} />
+                      <span style={{ backgroundColor: theme.light }} />
+                    </span>
+                    <span className="truncate">{theme.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="block">
               <span className="flex items-center justify-between text-sm font-semibold">
                 <span className="flex items-center gap-2"><Volume2 size={16} /> Zuglautstärke</span>
@@ -769,7 +848,6 @@ export default function ChessVerseApp() {
                 aria-label="Lautstärke der Schachzüge"
                 className="volume-range mt-3 w-full"
               />
-              <span className="mt-1 block text-xs text-stone-500">Ton bei einem Schachzug · 0% schaltet ihn stumm</span>
             </label>
             <div className="border-t border-stone-100 pt-4">
               <p className="text-sm font-semibold">Einen Fehler gefunden?</p>

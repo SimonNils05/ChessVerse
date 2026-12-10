@@ -2,7 +2,7 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-:root { color-scheme: light; }
+:root { color-scheme: light; --chess-square-light: #f3eee5; --chess-square-dark: #d3b99f; }
 * { box-sizing: border-box; }
 html { background: #faf9f6; }
 body { margin: 0; color: #24231f; background: #faf9f6; font-family: Arial, Helvetica, sans-serif; }
@@ -11,8 +11,8 @@ button { -webkit-tap-highlight-color: transparent; }
 ::selection { color: #7b3518; background: #ffe4cc; }
 .board-square { position: relative; display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; place-items: center; overflow: hidden; border: 0; padding: 0; cursor: pointer; }
 .chess-board-grid { display: grid; width: 100%; aspect-ratio: 1 / 1; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); }
-.board-square.light { background: #f3eee5; }
-.board-square.dark { background: #d3b99f; }
+.board-square.light { background: var(--chess-square-light); }
+.board-square.dark { background: var(--chess-square-dark); }
 .board-square.selected { background: #eda46e; }
 .board-square.last-light { background: #f4d6b8; }
 .board-square.last-dark { background: #d9a574; }
@@ -26,6 +26,15 @@ button { -webkit-tap-highlight-color: transparent; }
 .board-square.dark .board-coord { color: #fffaf0; }
 .legal-dot { position: absolute; width: 25%; aspect-ratio: 1; border-radius: 9999px; background: #50453840; }
 .legal-dot.capture { width: 90%; border: 4px solid #50453840; background: transparent; }
+html[data-board-theme="forest"] { --chess-square-light: #e7efe4; --chess-square-dark: #789276; }
+html[data-board-theme="ocean"] { --chess-square-light: #e5f0f3; --chess-square-dark: #6c9ba5; }
+html[data-board-theme="berry"] { --chess-square-light: #f5e4e9; --chess-square-dark: #c27b90; }
+html[data-board-theme="slate"] { --chess-square-light: #ebeff2; --chess-square-dark: #8999a7; }
+html[data-board-theme="lavender"] { --chess-square-light: #efeaf7; --chess-square-dark: #a395c4; }
+html[data-board-theme="copper"] { --chess-square-light: #f1e4d7; --chess-square-dark: #b47a56; }
+html[data-board-theme="mint"] { --chess-square-light: #e1f1ec; --chess-square-dark: #71a99c; }
+html[data-board-theme="sunset"] { --chess-square-light: #f8ead9; --chess-square-dark: #e09a71; }
+html[data-board-theme="midnight"] { --chess-square-light: #dee7f1; --chess-square-dark: #607c9f; }
 input.volume-range { height: 20px; appearance: none; background: transparent; accent-color: #ea580c; cursor: pointer; }
 input.volume-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9999px; background: #d6d3d1; }
 input.volume-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; appearance: none; border: 2px solid #fff; border-radius: 50%; background: #ea580c; box-shadow: 0 1px 3px #29231e55; }
