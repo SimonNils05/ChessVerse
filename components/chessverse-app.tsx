@@ -5,7 +5,7 @@ import { Chess, type Square } from "chess.js";
 import Link from "next/link";
 import {
   Activity, ArrowDown, ArrowLeftRight, Bell, Bookmark, Bot, Bug, ChevronDown, ChevronRight,
-  CircleHelp, Compass, Crown, Flame, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
+  CircleHelp, Compass, Crown, Gamepad2, Heart, Home, MessageCircle, MoreHorizontal,
   Moon, Plus, Search, Send, Settings, Share2, ShieldCheck, Sparkles, Sun, Swords,
   Trophy, UserRound, Users, Volume2,
 } from "lucide-react";
@@ -242,6 +242,11 @@ export default function ChessVerseApp() {
     }
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", square);
+    const piece = event.currentTarget.querySelector<SVGSVGElement>(".chess-piece");
+    if (piece) {
+      const bounds = piece.getBoundingClientRect();
+      event.dataTransfer.setDragImage(piece, bounds.width / 2, bounds.height / 2);
+    }
     setSelected(square);
   }
 
@@ -499,9 +504,8 @@ export default function ChessVerseApp() {
               </div>
             </div>
             <div>
-              <div className="mb-2 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[.13em] text-stone-400">Deine Clubs <button aria-label="Club hinzufügen"><Plus size={14} /></button></div>
-              <button className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-stone-600 hover:bg-stone-100"><span className="grid h-7 w-7 place-items-center rounded-lg bg-orange-100 text-orange-700"><Crown size={14} /></span>Die ruhigen Denker</button>
-              <button className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-stone-600 hover:bg-stone-100"><span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-100 text-sky-700"><Flame size={14} /></span>Blitz &amp; Kaffee</button>
+              <div className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.13em] text-stone-400">Deine Clubs</div>
+              <p className="px-3 py-2 text-xs leading-5 text-stone-500">Noch in keinem Club? Tritt einem bei!</p>
             </div>
             <SidebarLink icon={Settings} label="Einstellungen" onClick={() => setSettingsOpen(true)} />
             <div className="border-t border-stone-200 pt-4">
@@ -756,7 +760,7 @@ export default function ChessVerseApp() {
                 value={volume}
                 onChange={(event) => setVolume(Number(event.target.value))}
                 aria-label="Lautstärke der Schachzüge"
-                className="mt-3 w-full accent-orange-600"
+                className="volume-range mt-3 w-full"
               />
               <span className="mt-1 block text-xs text-stone-500">Ton bei einem Schachzug · 0% schaltet ihn stumm</span>
             </label>

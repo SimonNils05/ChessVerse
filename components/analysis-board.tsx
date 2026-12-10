@@ -170,6 +170,11 @@ export default function AnalysisBoard() {
     }
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", square);
+    const piece = event.currentTarget.querySelector<SVGSVGElement>(".chess-piece");
+    if (piece) {
+      const bounds = piece.getBoundingClientRect();
+      event.dataTransfer.setDragImage(piece, bounds.width / 2, bounds.height / 2);
+    }
     setSelected(square);
   }
 
@@ -294,7 +299,7 @@ export default function AnalysisBoard() {
                   ? position.isCheckmate() ? "Schachmatt" : "Remis"
                   : position.turn() === "w" ? "Weiß am Zug" : "Schwarz am Zug"}
               </p>
-              <p className="mt-1 text-center text-[10px] text-stone-400">Ziehe den Griff unter der rechten Ecke, um die Brettgröße anzupassen.</p>
+              <p className="mt-1 text-center text-[10px] text-stone-400">Brettgröße ändern.</p>
             </div>
 
             <section className="min-w-0">

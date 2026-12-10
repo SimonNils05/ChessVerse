@@ -2,6 +2,8 @@
 
 Eine Community-orientierte Schach-Webanwendung mit Next.js, TypeScript, Tailwind CSS, shadcn/ui-Komponenten, Spring Boot, PostgreSQL und Stockfish.
 
+Aktuelle App-Version: **1.0.1**.
+
 ## GitHub Pages
 
 Der Push auf `main` baut die Website als statische Next.js-Seite und veröffentlicht den Inhalt von `out/` automatisch über GitHub Actions. Next.js erzeugt dabei `out/index.html`; eine manuell gepflegte `index.html` ist nicht nötig.
@@ -21,12 +23,17 @@ Die Anmeldung verwendet für die statische Bereitstellung ein kurzlebiges JWT im
 
 Für lokale Entwicklung stellt Docker Compose PostgreSQL unter `localhost:5432` bereit; Spring Boot verbindet sich mit diesem Datenbankdienst und legt die benötigten Tabellen beim Start an. Der Frontend-Build erhält die API-Adresse `http://localhost:8080`. Für GitHub Pages muss `API_BASE_URL` als Actions-Variable auf eine öffentlich erreichbare HTTPS-API zeigen und deren `CORS_ALLOWED_ORIGINS` die GitHub-Pages-Origin enthalten. Ohne diese Einstellung bleibt die Website im lokalen Demo-Modus und kann keine Konten dauerhaft speichern.
 
+## Voraussetzungen
+
+- [Node.js 22 LTS](https://nodejs.org/en/download) inklusive npm für die Frontend-Entwicklung.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) mit Docker Compose für den kompletten Stack.
+
 ## Lokal starten
 
 Nur das Frontend:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
