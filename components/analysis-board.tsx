@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Crown, Grip, Home, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, apiFetch } from "@/components/api";
+import { useLanguage } from "@/components/language";
 import { getSavedBoardTheme } from "./board-themes";
 import ChessPiece from "@/components/chess-piece";
 import { playChessMoveSound, readSavedMoveVolume } from "@/components/move-sound";
@@ -54,6 +55,7 @@ function copyGameWithHistory(source: Chess) {
 }
 
 export default function AnalysisBoard() {
+  const { language, t } = useLanguage();
   const [game, setGame] = useState(() => new Chess());
   const [plyCursor, setPlyCursor] = useState(0);
   const [selected, setSelected] = useState<Square | null>(null);
@@ -123,9 +125,9 @@ export default function AnalysisBoard() {
     const blackMove = history[index * 2 + 1];
     return {
       number: index + 1,
-      white: toGermanNotation(whiteMove.san),
+      white: language === "de" ? toGermanNotation(whiteMove.san) : whiteMove.san,
       whitePly: index * 2 + 1,
-      black: blackMove ? toGermanNotation(blackMove.san) : "",
+      black: blackMove ? language === "de" ? toGermanNotation(blackMove.san) : blackMove.san : "",
       blackPly: blackMove ? index * 2 + 2 : null,
     };
   });
@@ -311,7 +313,7 @@ export default function AnalysisBoard() {
             chess<span className="-ml-2 font-medium text-stone-500">verse</span>
           </Link>
           <Link href="/" className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
-            <Home size={14} /> Startseite
+            <Home size={14} /> {t("Startseite")}
           </Link>
         </div>
       </header>
@@ -319,17 +321,17 @@ export default function AnalysisBoard() {
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-7 sm:py-8">
         <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-soft sm:p-6">
           <div className="mb-5">
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Partieanalyse</h1>
-            <p className="mt-1 text-sm text-stone-500">Spiele Züge nach und springe durch die Zugfolge, ohne sie zu löschen.</p>
-            {saveStatus && <p role="status" className="mt-2 text-xs text-stone-400">{saveStatus}</p>}
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("Partieanalyse")}</h1>
+            <p className="mt-1 text-sm text-stone-500">{t("Spiele Züge nach und springe durch die Zugfolge, ohne sie zu löschen.")}</p>
+            {saveStatus && <p role="status" className="mt-2 text-xs text-stone-400">{t(saveStatus)}</p>}
           </div>
 
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setFlipped((current) => !current)}>
-              <RotateCw size={15} /> Brett drehen
+              <RotateCw size={15} /> {t("Brett drehen")}
             </Button>
             <Button size="sm" variant="outline" onClick={resetAnalysis}>
-              Neu starten
+              {t("Neu starten")}
             </Button>
           </div>
 
@@ -376,8 +378,8 @@ export default function AnalysisBoard() {
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    aria-label="Brettgröße durch Ziehen ändern"
-                    title="Ziehen, um die Brettgröße zu ändern"
+                    aria-label={t("Brettgröße durch Ziehen ändern")}
+                    title={t("Ziehen, um die Brettgröße zu ändern")}
                     onPointerDown={startBoardResize}
                     onPointerMove={resizeBoard}
                     onPointerUp={stopBoardResize}
@@ -391,10 +393,10 @@ export default function AnalysisBoard() {
               </div>
               <p className="mt-2 text-center text-xs text-stone-500">
                 {position.isGameOver()
-                  ? position.isCheckmate() ? "Schachmatt" : "Remis"
-                  : position.turn() === "w" ? "Weiß am Zug" : "Schwarz am Zug"}
+                  ? position.isCheckmate() ? t("Schachmatt") : t("Remis")
+                  : position.turn() === "w" ? `${t("Weiß")} ${t("am Zug")}` : `${t("Schwarz")} ${t("am Zug")}`}
               </p>
-              <p className="mt-1 text-center text-[10px] text-stone-400">Brettgröße ändern.</p>
+              <p className="mt-1 text-center text-[10px] text-stone-400">{t("Brettgröße ändern.")}</p>
             </div>
 
             <section className="min-w-0">
@@ -402,21 +404,21 @@ export default function AnalysisBoard() {
                 <Button
                   size="sm"
                   variant="outline"
-                  aria-label="Vorheriger Zug"
+                  aria-label={t("Vorheriger Zug")}
                   onClick={() => setPlyCursor((current) => Math.max(0, current - 1))}
                   disabled={plyCursor === 0}
                 >
-                  <ChevronLeft size={16} /> Zurück
+                  <ChevronLeft size={16} /> {t("Zurück")}
                 </Button>
                 <span className="text-xs text-stone-500">{plyCursor} / {history.length}</span>
                 <Button
                   size="sm"
                   variant="outline"
-                  aria-label="Nächster Zug"
+                  aria-label={t("Nächster Zug")}
                   onClick={() => setPlyCursor((current) => Math.min(history.length, current + 1))}
                   disabled={plyCursor >= history.length}
                 >
-                  Weiter <ChevronRight size={16} />
+                  {t("Weiter")} <ChevronRight size={16} />
                 </Button>
               </div>
               <div className="max-h-[520px] min-h-24 overflow-y-auto rounded-lg border border-stone-100 bg-stone-50 p-2">
@@ -429,7 +431,7 @@ export default function AnalysisBoard() {
                           <span className="self-center text-xs text-stone-400">{pair.number}.</span>
                           <button
                             onClick={() => { setPlyCursor(pair.whitePly); setSelected(null); }}
-                            aria-label={`Zug ${pair.number}: ${pair.white}`}
+                            aria-label={`${t("Zug")} ${pair.number}: ${pair.white}`}
                             aria-current={plyCursor === pair.whitePly ? "step" : undefined}
                             className={`rounded px-1 text-left ${plyCursor === pair.whitePly ? "bg-orange-100 text-orange-700" : "hover:bg-stone-100"}`}
                           >
@@ -438,7 +440,7 @@ export default function AnalysisBoard() {
                           {blackPly !== null
                             ? <button
                                 onClick={() => { setPlyCursor(blackPly); setSelected(null); }}
-                                aria-label={`Zug ${pair.number} … ${pair.black}`}
+                                aria-label={`${t("Zug")} ${pair.number} … ${pair.black}`}
                                 aria-current={plyCursor === blackPly ? "step" : undefined}
                                 className={`rounded px-1 text-left ${plyCursor === blackPly ? "bg-orange-100 text-orange-700" : "hover:bg-stone-100"}`}
                               >
@@ -449,20 +451,20 @@ export default function AnalysisBoard() {
                       );
                     })}
                   </div>
-                ) : <p className="p-2 text-xs text-stone-400">Die Züge erscheinen hier.</p>}
+                ) : <p className="p-2 text-xs text-stone-400">{t("Die Züge erscheinen hier.")}</p>}
               </div>
               <section className="mt-4 border-t border-stone-100 pt-4" aria-labelledby="opening-explorer-title">
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <h2 id="opening-explorer-title" className="text-[13px] font-bold">Lichess Opening Explorer</h2>
                   {explorerData?.opening && <span className="text-[10px] text-stone-500">{explorerData.opening.eco} · {explorerData.opening.name}</span>}
                 </div>
-                {explorerStatus === "offline" && <p className="text-xs leading-5 text-stone-500">Verbinde das Backend und hinterlege dort einen Lichess-API-Token, um die Zugstatistik zu laden.</p>}
-                {explorerStatus === "loading" && <p role="status" className="text-xs text-stone-500">Lichess-Partien werden geladen …</p>}
-                {explorerStatus === "error" && <p role="status" className="text-xs leading-5 text-stone-500">Lichess-Daten sind gerade nicht verfügbar. Prüfe die Backend-Verbindung und den API-Token.</p>}
+                {explorerStatus === "offline" && <p className="text-xs leading-5 text-stone-500">{t("Verbinde das Backend und hinterlege dort einen Lichess-API-Token, um die Zugstatistik zu laden.")}</p>}
+                {explorerStatus === "loading" && <p role="status" className="text-xs text-stone-500">{t("Lichess-Partien werden geladen …")}</p>}
+                {explorerStatus === "error" && <p role="status" className="text-xs leading-5 text-stone-500">{t("Lichess-Daten sind gerade nicht verfügbar. Prüfe die Backend-Verbindung und den API-Token.")}</p>}
                 {explorerStatus === "ready" && explorerData && (
                   <>
                     <p className="mb-2 text-[10px] text-stone-500">
-                      {new Intl.NumberFormat("de-DE").format(explorerData.white + explorerData.draws + explorerData.black)} Partien · Weiß {formatExplorerPercent(explorerData.white, explorerData.white + explorerData.draws + explorerData.black)} · Remis {formatExplorerPercent(explorerData.draws, explorerData.white + explorerData.draws + explorerData.black)} · Schwarz {formatExplorerPercent(explorerData.black, explorerData.white + explorerData.draws + explorerData.black)}
+                      {new Intl.NumberFormat(language === "en" ? "en-US" : "de-DE").format(explorerData.white + explorerData.draws + explorerData.black)} {t("Partien")} · {t("Weiß")} {formatExplorerPercent(explorerData.white, explorerData.white + explorerData.draws + explorerData.black)} · {t("Remis")} {formatExplorerPercent(explorerData.draws, explorerData.white + explorerData.draws + explorerData.black)} · {t("Schwarz")} {formatExplorerPercent(explorerData.black, explorerData.white + explorerData.draws + explorerData.black)}
                     </p>
                     {explorerData.moves.length ? (
                       <div className="space-y-1">
@@ -474,18 +476,18 @@ export default function AnalysisBoard() {
                               type="button"
                               onClick={() => playExplorerMove(move)}
                               className="grid w-full grid-cols-[36px_1fr_auto] items-center gap-x-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-stone-100"
-                              aria-label={`Zug ${toGermanNotation(move.san)} spielen, ${new Intl.NumberFormat("de-DE").format(total)} Partien`}
+                              aria-label={`${t("Zug")} ${language === "de" ? toGermanNotation(move.san) : move.san} ${t("Spielen")}, ${new Intl.NumberFormat(language === "en" ? "en-US" : "de-DE").format(total)} ${t("Partien")}`}
                             >
-                              <strong className="text-orange-700">{toGermanNotation(move.san)}</strong>
+                              <strong className="text-orange-700">{language === "de" ? toGermanNotation(move.san) : move.san}</strong>
                               <span className="truncate text-[10px] text-stone-500">
-                                W {formatExplorerPercent(move.white, total)} · R {formatExplorerPercent(move.draws, total)} · S {formatExplorerPercent(move.black, total)}
+                                W {formatExplorerPercent(move.white, total)} · {language === "en" ? "D" : "R"} {formatExplorerPercent(move.draws, total)} · {language === "en" ? "B" : "S"} {formatExplorerPercent(move.black, total)}
                               </span>
-                              <span className="text-[10px] text-stone-400">{new Intl.NumberFormat("de-DE").format(total)}</span>
+                              <span className="text-[10px] text-stone-400">{new Intl.NumberFormat(language === "en" ? "en-US" : "de-DE").format(total)}</span>
                             </button>
                           );
                         })}
                       </div>
-                    ) : <p className="text-xs text-stone-500">Für diese Stellung wurden keine Partien gefunden.</p>}
+                    ) : <p className="text-xs text-stone-500">{t("Für diese Stellung wurden keine Partien gefunden.")}</p>}
                   </>
                 )}
               </section>

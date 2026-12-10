@@ -1,0 +1,228 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+export type Language = "de" | "en";
+
+const english: Record<string, string> = {
+  "Anmelden": "Sign in",
+  "Benachrichtigungen öffnen": "Open notifications",
+  "Benachrichtigungen": "Notifications",
+  "Spielen": "Play",
+  "Spieler, Clubs und Beiträge suchen": "Search players, clubs and posts",
+  "Startseite": "Home",
+  "Entdecken": "Discover",
+  "Community": "Community",
+  "Profil": "Profile",
+  "Dein Schach": "Your chess",
+  "Partien": "Games",
+  "Taktiktraining": "Puzzles",
+  "Analysen": "Analysis",
+  "Deine Clubs": "Your clubs",
+  "Noch in keinem Club? Tritt einem bei!": "Not in a club yet? Join one!",
+  "Über uns": "About us",
+  "Regeln": "Rules",
+  "Datenschutz": "Privacy",
+  "DEIN SCHACHPLATZ": "YOUR CHESS SPACE",
+  "Finde deine nächste Partie, teile gute Züge und lerne Menschen kennen, die Schach genauso lieben wie du.": "Find your next game, share great moves and meet people who love chess as much as you do.",
+  "Partie starten": "Start a game",
+  "Was geht dir gerade durch den Kopf?": "What's on your mind?",
+  "Partie teilen": "Share a game",
+  "Bild hinzufügen": "Add an image",
+  "Teilen": "Post",
+  "Dein Feed": "Your feed",
+  "Für dich": "For you",
+  "Spielstärke": "Rating",
+  "Weitere Optionen": "More options",
+  "Italienische Partie · 24 Züge · 8 Min.": "Italian Game · 24 moves · 8 min",
+  "Partie ansehen": "View game",
+  "Gefällt mir": "Like",
+  "Kommentare": "Comments",
+  "Beitrag teilen": "Share post",
+  "Beitrag speichern": "Save post",
+  "Schnelle Partie": "Quick game",
+  "Spiele direkt gegen dich selbst": "Play directly against yourself",
+  "LOKAL": "LOCAL",
+  "ChessVerse Bot": "ChessVerse bot",
+  "Du": "You",
+  "Zurück": "Undo",
+  "Neu": "New",
+  "Engine": "Engine",
+  "Spieler entdecken": "Discover players",
+  "Alle": "All",
+  "Heute in ChessVerse": "Today in ChessVerse",
+  "Spieler online": "Players online",
+  "in der Community": "in the community",
+  "Partien heute": "Games today",
+  "und es werden mehr": "and counting",
+  "Ein guter Ort für alle.": "A great place for everyone.",
+  "Spiele fair, bleib freundlich und hilf anderen beim Lernen.": "Play fair, be kind and help others learn.",
+  "Neuigkeiten rund um dein ChessVerse-Konto.": "Updates about your ChessVerse account.",
+  "Alles auf dem neuesten Stand": "You're all caught up",
+  "Neue Benachrichtigungen erscheinen hier.": "New notifications will appear here.",
+  "Einstellungen": "Settings",
+  "Passe ChessVerse an dich an.": "Make ChessVerse your own.",
+  "Darstellung": "Appearance",
+  "Dunkelmodus": "Dark mode",
+  "Hellmodus": "Light mode",
+  "Dunkelmodus aktivieren": "Toggle dark mode",
+  "Brettfarben": "Board colors",
+  "Brettfarben auswählen": "Choose board colors",
+  "Klassisch": "Classic",
+  "Wald": "Forest",
+  "Ozean": "Ocean",
+  "Beere": "Berry",
+  "Schiefer": "Slate",
+  "Lavendel": "Lavender",
+  "Kupfer": "Copper",
+  "Minze": "Mint",
+  "Sonnenuntergang": "Sunset",
+  "Mitternacht": "Midnight",
+  "Zuglautstärke": "Move volume",
+  "Lautstärke der Schachzüge": "Chess move volume",
+  "Einen Fehler gefunden?": "Found a bug?",
+  "Melde Bugs direkt im Projekt-Issue-Tracker, damit wir sie beheben können.": "Report bugs in the project issue tracker so we can fix them.",
+  "Bug melden": "Report a bug",
+  "Konto erstellen": "Create an account",
+  "Schön, dich wiederzusehen.": "Welcome back.",
+  "Registriere dich für dein ChessVerse-Konto.": "Create your ChessVerse account.",
+  "Melde dich an und mach dort weiter, wo du aufgehört hast.": "Sign in and pick up where you left off.",
+  "Benutzername": "Username",
+  "E-Mail": "Email",
+  "Passwort": "Password",
+  "Mindestens 8 Zeichen": "At least 8 characters",
+  "Passwort eingeben": "Enter password",
+  "Einen Moment …": "One moment…",
+  "Registrieren": "Create account",
+  "Schon ein Konto?": "Already have an account?",
+  "Noch kein Konto?": "Don't have an account yet?",
+  "Hier anmelden": "Sign in",
+  "Hier registrieren": "Create one",
+  "Deine Daten bleiben geschützt.": "Your data stays protected.",
+  "Dein Konto und deine zuletzt gespielten Partien.": "Your account and recently played games.",
+  "Gespielte Partien": "Played games",
+  "Partien werden geladen …": "Loading games…",
+  "Noch keine abgeschlossenen Partien gespeichert.": "No completed games saved yet.",
+  "Weiß gewinnt": "White wins",
+  "Schwarz gewinnt": "Black wins",
+  "Remis": "Draw",
+  "Partie anzeigen": "Show game",
+  "Weiß": "White",
+  "Schwarz": "Black",
+  "am Zug": "to move",
+  "ist im Schach": "is in check",
+  "Schachmatt": "Checkmate",
+  "gewinnt": "wins",
+  "vor 12 Min.": "12 min ago",
+  "vor 38 Min.": "38 min ago",
+  "vor 1 Std.": "1 hr ago",
+  "gerade eben": "just now",
+  "PARTIE DES TAGES": "GAME OF THE DAY",
+  "Manchmal ist der schönste Zug der, den man fast übersehen hätte. Heute endlich die erste Partie mit einem ruhigen Königsangriff beendet. ♔": "Sometimes the most beautiful move is the one you almost missed. Finally finished my first game with a quiet king-side attack today. ♔",
+  "Kleiner Eröffnungstipp für alle Sizilianisch-Fans: Nicht jede ruhige Stellung ist wirklich ruhig. Welche Variante spielt ihr am liebsten?": "A little opening tip for all Sicilian fans: not every quiet position is truly quiet. Which variation do you like best?",
+  "Unser Feierabend-Blitzturnier startet heute um 19 Uhr. Ganz entspannt, 5+3, alle Spielstärken willkommen. ♟": "Our after-work blitz tournament starts today at 7 PM. Casual 5+3, all skill levels welcome. ♟",
+  "ELO": "ELO",
+  "Schön, dass du da bist,": "Welcome,",
+  "English": "English",
+  "Deutsch": "German",
+  "Sprache": "Language",
+  "Schach ist schöner zusammen.": "Chess is better together.",
+  "Die Verbindung zum ChessVerse-Server ist gerade nicht verfügbar.": "The connection to the ChessVerse server is currently unavailable.",
+  "Feed konnte nicht geladen werden.": "Could not load the feed.",
+  "Der Community-Feed ist gerade nicht erreichbar. Beispielbeiträge werden angezeigt.": "The community feed is currently unavailable. Sample posts are shown.",
+  "Die Spielhistorie benötigt ein verbundenes Backend.": "Game history requires a connected backend.",
+  "Melde dich an, um dein Profil und deine gespeicherten Partien zu sehen.": "Sign in to view your profile and saved games.",
+  "Die Spielhistorie konnte nicht geladen werden.": "Could not load game history.",
+  "Die beendete Partie konnte nicht gespeichert werden.": "Could not save the completed game.",
+  "Melde dich an, um Beiträge zu liken.": "Sign in to like posts.",
+  "Like konnte nicht gespeichert werden.": "Could not save your like.",
+  "Melde dich an, um einen Beitrag zu veröffentlichen.": "Sign in to publish a post.",
+  "Beitrag konnte nicht veröffentlicht werden.": "Could not publish the post.",
+  "Die Registrierung benötigt ein konfiguriertes Backend.": "Registration requires a configured backend.",
+  "Anmeldung benötigt ein konfiguriertes Backend. Die Demo bleibt ohne Konto spielbar.": "Sign-in requires a configured backend. You can still play the demo without an account.",
+  "Anmeldung nicht möglich.": "Unable to sign in.",
+  "Der Server hat kein Sitzungstoken zurückgegeben.": "The server did not return a session token.",
+  "Verbindung zum Server fehlgeschlagen.": "Could not connect to the server.",
+  "Stockfish benötigt ein verbundenes Backend. Das lokale Schachbrett funktioniert weiterhin.": "Stockfish requires a connected backend. The local chessboard will continue to work.",
+  "Die Engine ist gerade nicht erreichbar.": "The engine is currently unavailable.",
+  "Analyse fehlgeschlagen.": "Analysis failed.",
+  "Folge": "Follow",
+  "Entfolge": "Unfollow",
+  "Mein Profil": "My profile",
+  "Zugfolge wird gespeichert …": "Saving move list…",
+  "Analyse wird geladen …": "Loading analysis…",
+  "Melde dich an, damit deine Analyse im Konto gespeichert wird.": "Sign in to save your analysis to your account.",
+  "Die gespeicherte Analyse konnte nicht geladen werden.": "Could not load the saved analysis.",
+  "Gespeicherte Analyse geladen.": "Saved analysis loaded.",
+  "Züge werden im Backend gespeichert.": "Moves are being saved to the backend.",
+  "Die Analyse konnte nicht geladen werden.": "Could not load the analysis.",
+  "Lichess-Daten konnten nicht geladen werden.": "Could not load Lichess data.",
+  "Speichere Zugfolge …": "Saving move list…",
+  "Die Zugfolge konnte nicht gespeichert werden.": "Could not save the move list.",
+  "Zugfolge gespeichert.": "Move list saved.",
+  "Partieanalyse": "Game analysis",
+  "Spiele Züge nach und springe durch die Zugfolge, ohne sie zu löschen.": "Replay moves and navigate through the move list without deleting them.",
+  "Brett drehen": "Flip board",
+  "Neu starten": "Restart",
+  "Brettgröße durch Ziehen ändern": "Resize board by dragging",
+  "Ziehen, um die Brettgröße zu ändern": "Drag to resize the board",
+  "Brettgröße ändern.": "Resize the board.",
+  "Vorheriger Zug": "Previous move",
+  "Nächster Zug": "Next move",
+  "Die Züge erscheinen hier.": "Moves will appear here.",
+  "Verbinde das Backend und hinterlege dort einen Lichess-API-Token, um die Zugstatistik zu laden.": "Connect the backend and add a Lichess API token there to load move statistics.",
+  "Lichess-Partien werden geladen …": "Loading Lichess games…",
+  "Lichess-Daten sind gerade nicht verfügbar. Prüfe die Backend-Verbindung und den API-Token.": "Lichess data is currently unavailable. Check the backend connection and API token.",
+  "Für diese Stellung wurden keine Partien gefunden.": "No games were found for this position.",
+  "Dame": "Queen",
+  "Turm": "Rook",
+  "Läufer": "Bishop",
+  "Springer": "Knight",
+  "Dame auswählen": "Select queen",
+  "Turm auswählen": "Select rook",
+  "Läufer auswählen": "Select bishop",
+  "Springer auswählen": "Select knight",
+  "Figur für die Bauernumwandlung auswählen": "Choose a piece for pawn promotion",
+  "Figur auswählen": "Choose a piece",
+  "Weiter": "Next",
+  "Zug": "Move",
+};
+
+type LanguageContextValue = {
+  language: Language;
+  setLanguage: (language: Language) => void;
+  t: (text: string) => string;
+};
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguage] = useState<Language>("de");
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("chessverse-language");
+    if (saved === "de" || saved === "en") setLanguage(saved);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    window.localStorage.setItem("chessverse-language", language);
+    document.documentElement.lang = language;
+  }, [language, loaded]);
+
+  const value = {
+    language,
+    setLanguage,
+    t: (text: string) => language === "en" ? english[text] ?? text : text,
+  };
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) throw new Error("useLanguage must be used within LanguageProvider");
+  return context;
+}
